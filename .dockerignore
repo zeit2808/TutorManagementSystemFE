@@ -1,0 +1,22 @@
+# Only what `npm ci` and `next build` need goes into the build context.
+node_modules/
+.next/
+.next-dev/
+.next-build/
+out/
+.git
+.gitignore
+.github/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+npm-debug.log*
+docs/
+.agents/
+.claude/
+.codex/
+.impeccable/
+*.md
+Dockerfile
+.dockerignore
