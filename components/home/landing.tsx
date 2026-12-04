@@ -40,7 +40,7 @@ export function Landing() {
           </h1>
           <p>Một hệ thống cho cả nền tảng, chủ trung tâm, giáo viên và học sinh — mỗi người đúng phần việc, đúng trung tâm, không trùng lịch, không mất dấu.</p>
           <HeroActions />
-          <p className="hero-note">Học sinh? <Link href="/login">Đăng nhập bằng Google</Link> rồi mở đường dẫn đăng ký trung tâm gửi cho bạn.</p>
+          <p className="hero-note">Chủ trung tâm? <Link href="/apply">Đăng ký sử dụng</Link>. Học sinh? <Link href="/login">Đăng nhập bằng Google</Link> rồi mở đường dẫn đăng ký trung tâm gửi cho bạn.</p>
         </div>
         <div className="hero-stage-wrap">
           <HeroStage />
@@ -103,9 +103,10 @@ export function Landing() {
 
       <section className="landing-cta" aria-labelledby="cta-title">
         <h2 id="cta-title">Sẵn sàng vào ca làm việc?</h2>
-        <p>Trung tâm mới được mở qua quản trị nền tảng; chủ trung tâm nhận lời mời qua email.</p>
+        <p>Chủ trung tâm mới gửi đơn đăng ký; sau khi nhân viên kiểm tra và duyệt, bạn nhận lời mời qua email.</p>
         <div className="hero-actions">
           <Link className="btn btn-primary btn-lg" href="/login">Đăng nhập <ArrowRight aria-hidden="true" /></Link>
+          <Link className="btn btn-outline-light btn-lg" href="/apply">Đăng ký cho trung tâm</Link>
           <Link className="btn btn-outline-light btn-lg" href="/accept-invitation">Nhận lời mời</Link>
         </div>
       </section>
@@ -116,6 +117,7 @@ export function Landing() {
           <Link href="/login">Đăng nhập</Link>
           <Link href="/forgot-password">Quên mật khẩu</Link>
           <Link href="/accept-invitation">Nhận lời mời</Link>
+          <Link href="/apply">Đăng ký cho trung tâm</Link>
         </nav>
       </footer>
     </div>

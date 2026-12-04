@@ -8,6 +8,7 @@ name: frontend-publish
 # NEXT_PUBLIC_* values are compiled into the bundle, so they come from repository variables
 # (Settings -> Secrets and variables -> Actions -> Variables), not from the server:
 # - NEXT_PUBLIC_GOOGLE_CLIENT_ID: same value as GOOGLE_CLIENT_ID in the server's .env.prod (empty: no Google button).
+# - NEXT_PUBLIC_TURNSTILE_SITE_KEY: Cloudflare Turnstile site key for /apply; its secret is TURNSTILE_SECRET_KEY in .env.prod.
 # NEXT_PUBLIC_API_BASE_URL stays empty: the browser calls /api/* on its own origin and Caddy sends it to the API.
 on:
   workflow_run:
@@ -79,6 +80,7 @@ jobs:
             BACKEND_ORIGIN=http://api:8080
             NEXT_PUBLIC_API_BASE_URL=
             NEXT_PUBLIC_GOOGLE_CLIENT_ID=${{ vars.NEXT_PUBLIC_GOOGLE_CLIENT_ID }}
+            NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
             GIT_SHA=${{ steps.tags.outputs.sha }}
             BUILD_DATE=${{ steps.tags.outputs.date }}
           cache-from: type=gha,scope=frontend

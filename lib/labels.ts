@@ -165,3 +165,27 @@ export const outboxStatusLabels: Record<string, { label: string; tone: Tone }> =
   Skipped: { label: "Bỏ qua", tone: "neutral" },
   Failed: { label: "Gửi thất bại", tone: "danger" },
 };
+
+export const centerApplicationStatus: Record<string, { label: string; tone: Tone }> = {
+  EmailPending: { label: "Chờ xác nhận email", tone: "neutral" },
+  Submitted: { label: "Chờ duyệt", tone: "warning" },
+  Approved: { label: "Đã duyệt", tone: "success" },
+  Rejected: { label: "Từ chối", tone: "danger" },
+  Expired: { label: "Hết hạn", tone: "neutral" },
+};
+
+export const centerApplicationScales: Array<{ value: "Under30" | "From30To100" | "From100To300" | "Over300"; label: string }> = [
+  { value: "Under30", label: "Dưới 30 học sinh" },
+  { value: "From30To100", label: "30–100 học sinh" },
+  { value: "From100To300", label: "100–300 học sinh" },
+  { value: "Over300", label: "Trên 300 học sinh" },
+];
+
+/** Tỉnh/thành sau sắp xếp đơn vị hành chính từ 01/7/2025 (6 thành phố, 28 tỉnh). */
+export const vietnamProvinces = [
+  "Hà Nội", "TP. Hồ Chí Minh", "Hải Phòng", "Đà Nẵng", "Huế", "Cần Thơ",
+  "An Giang", "Bắc Ninh", "Cà Mau", "Cao Bằng", "Đắk Lắk", "Điện Biên", "Đồng Nai", "Đồng Tháp", "Gia Lai",
+  "Hà Tĩnh", "Hưng Yên", "Khánh Hòa", "Lai Châu", "Lâm Đồng", "Lạng Sơn", "Lào Cai", "Nghệ An", "Ninh Bình",
+  "Phú Thọ", "Quảng Ngãi", "Quảng Ninh", "Quảng Trị", "Sơn La", "Tây Ninh", "Thái Nguyên", "Thanh Hóa",
+  "Tuyên Quang", "Vĩnh Long",
+];

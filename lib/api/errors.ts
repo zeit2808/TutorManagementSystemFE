@@ -46,6 +46,11 @@ export const errorMessages: Record<string, string> = {
 
   // Centers
   center_not_found: "Không tìm thấy trung tâm.",
+  // Center applications
+  captcha_failed: "Chưa qua được bước kiểm tra chống bot. Tải lại trang rồi thử lại.",
+  invalid_or_expired_token: "Link không đúng hoặc đã hết hạn. Hãy mở lại link mới nhất trong email.",
+  center_application_not_found: "Không tìm thấy đơn này.",
+  center_application_not_awaiting_review: "Đơn này không còn chờ duyệt (đã được xử lý hoặc chưa xác nhận email). Tải lại để xem trạng thái mới.",
   center_tax_code_already_exists: "Mã số thuế đã được dùng cho một trung tâm khác.",
   invalid_center_status_transition: "Trạng thái hiện tại của trung tâm không cho phép thao tác này.",
   center_change_already_pending: "Trung tâm đang có một yêu cầu thay đổi chờ duyệt.",

@@ -1,5 +1,9 @@
 import { apiRequest } from "./http";
-import type { Center, CenterChangeRequest, CenterStatusChange, Room, TeachingPage } from "./types";
+import type {
+  ApproveCenterApplicationRequest, ApproveCenterApplicationResult, Center, CenterApplication, CenterApplicationCounts,
+  CenterApplicationStatus, CenterApplicationStatusView, CenterChangeRequest, CenterStatusChange, Room,
+  SubmitCenterApplicationRequest, TeachingPage,
+} from "./types";
 
 export interface CenterStatusCounts {
   pendingApproval: number;
@@ -186,5 +190,38 @@ export const organizationsApi = {
       method: "POST",
       body: { expectedVersion },
     });
+  },
+
+  // Center applications: public form, email confirmation and private status link (no sign-in).
+  submitCenterApplication(body: SubmitCenterApplicationRequest) {
+    return apiRequest<void>("/center-applications", { method: "POST", auth: "none", body });
+  },
+
+  confirmCenterApplication(token: string) {
+    return apiRequest<CenterApplicationStatusView>("/center-applications/confirm", { method: "POST", auth: "none", body: { token } });
+  },
+
+  centerApplicationStatus(token: string) {
+    return apiRequest<CenterApplicationStatusView>("/center-applications/status", { method: "POST", auth: "none", body: { token } });
+  },
+
+  platformListApplications(query: { status?: CenterApplicationStatus; search?: string; page?: number; pageSize?: number } = {}) {
+    return apiRequest<TeachingPage<CenterApplication>>("/platform/center-applications", { query });
+  },
+
+  platformApplicationCounts() {
+    return apiRequest<CenterApplicationCounts>("/platform/center-applications/counts");
+  },
+
+  platformGetApplication(applicationId: string) {
+    return apiRequest<CenterApplication>(`/platform/center-applications/${applicationId}`);
+  },
+
+  platformApproveApplication(applicationId: string, body: ApproveCenterApplicationRequest) {
+    return apiRequest<ApproveCenterApplicationResult>(`/platform/center-applications/${applicationId}/approve`, { method: "POST", body });
+  },
+
+  platformRejectApplication(applicationId: string, reason: string) {
+    return apiRequest<CenterApplication>(`/platform/center-applications/${applicationId}/reject`, { method: "POST", body: { reason } });
   },
 };

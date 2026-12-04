@@ -8,9 +8,11 @@ interface AuthShellProps {
   description: string;
   children: ReactNode;
   footer?: ReactNode;
+  /** Wider card for longer forms (center application). */
+  wide?: boolean;
 }
 
-export function AuthShell({ title, description, children, footer }: AuthShellProps) {
+export function AuthShell({ title, description, children, footer, wide }: AuthShellProps) {
   return (
     <main className="auth">
       <section className="auth-story" aria-label="Giới thiệu hệ thống">
@@ -23,11 +25,11 @@ export function AuthShell({ title, description, children, footer }: AuthShellPro
             <li><ClipboardCheck aria-hidden="true" /><span><strong>Điểm danh có lịch sử</strong>Nộp rồi chỉ sửa qua hiệu chỉnh có lý do.</span></li>
           </ul>
         </div>
-        <p className="auth-story-foot">Tài khoản quản lý được tạo qua lời mời; học sinh đăng nhập bằng Google.</p>
+        <p className="auth-story-foot">Tài khoản quản lý được tạo qua lời mời; học sinh đăng nhập bằng Google. Chủ trung tâm mới: <Link href="/apply">đăng ký sử dụng</Link>.</p>
       </section>
       <section className="auth-form-area">
         <BackButton href="/" className="auth-home">Trang chủ</BackButton>
-        <div className="auth-card">
+        <div className={wide ? "auth-card auth-card-wide" : "auth-card"}>
           <header>
             <h1>{title}</h1>
             <p>{description}</p>
