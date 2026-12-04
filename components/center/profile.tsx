@@ -300,7 +300,7 @@ function ChangeComposer({ center, onClose, onSubmitted }: { center: Center; onCl
       <div className="form-grid">
         {field("legalName", "Tên pháp lý", { span: true })}
         {field("displayName", "Tên hiển thị")}
-        {field("taxCode", "Mã số thuế", { hint: "10 số (có thể kèm -XXX), cá nhân dùng 12 số CCCD." })}
+        {field("taxCode", "Mã số thuế", { hint: "10 số (có thể kèm -XXX); hộ kinh doanh dùng 12 số CCCD của chủ hộ." })}
         {field("businessRegistrationNumber", "Số ĐKKD", { required: false })}
         {field("contactPhone", "Điện thoại liên hệ")}
         {field("registeredAddress", "Địa chỉ đăng ký", { span: true, multiline: true })}

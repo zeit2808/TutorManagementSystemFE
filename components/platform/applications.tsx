@@ -245,7 +245,7 @@ function ApproveApplicationDialog({ application, onClose, onApproved }: { applic
       <div className="form-grid">
         {input("legalName", "Tên pháp lý", { span: true, hint: "Theo giấy đăng ký kinh doanh." })}
         {input("displayName", "Tên hiển thị")}
-        {input("taxCode", "Mã số thuế", { hint: "10 số (có thể kèm -XXX), cá nhân dùng 12 số CCCD." })}
+        {input("taxCode", "Mã số thuế", { hint: "10 số (có thể kèm -XXX); hộ kinh doanh dùng 12 số CCCD của chủ hộ." })}
         {input("businessRegistrationNumber", "Số ĐKKD", { required: false })}
         {input("contactPhone", "Điện thoại liên hệ", { type: "tel" })}
         {input("address", "Địa chỉ", { span: true })}

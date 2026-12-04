@@ -32,10 +32,11 @@ export function validateVietnamMobile(value: string, allowBare84 = false): strin
 
 export function validateTaxCode(value: string): string | null {
   if (!value.trim()) return "Nhập mã số thuế.";
-  // 10 digits (+ optional -XXX branch) for an organization; 12 digits for an individual (the CCCD number since 01/07/2025).
+  // 10 digits (+ optional -XXX branch) for a company; 12 digits for a center registered as a household business
+  // (hộ kinh doanh), whose tax code is the owner's CCCD number since 01/07/2025.
   return /^(?:\d{10}(?:-\d{3})?|\d{12})$/.test(value.trim())
     ? null
-    : "Mã số thuế gồm 10 số (có thể kèm -XXX của chi nhánh), hoặc 12 số với cá nhân.";
+    : "Mã số thuế gồm 10 số (có thể kèm -XXX của chi nhánh), hoặc 12 số với hộ kinh doanh.";
 }
 
 export function validateUsername(value: string): string | null {
