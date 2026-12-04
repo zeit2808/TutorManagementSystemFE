@@ -3,15 +3,16 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, BookOpen, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, LoaderCircle, School, Search, Send, ShieldAlert, Users, WalletCards } from "lucide-react";
+import { ArrowRight, BookOpen, CalendarDays, KeyRound, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, LoaderCircle, School, Search, Send, ShieldAlert, Users, WalletCards } from "lucide-react";
 import { academicsApi, type ClassApplication, type DirectoryCenter, type DirectoryClass, type OpenClass } from "@/lib/api";
 import { useSessionUser } from "@/lib/auth/session";
+import { useAccount } from "@/lib/auth/account";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
 import { useNow } from "@/lib/hooks/use-now";
 import { addDays, formatDateOnly, formatDateTime, formatDuration, formatDayMonth, formatTimeRange, formatWeekday, isSameLocalDay, newUuid, startOfWeek, formatDate } from "@/lib/format";
 import { applicationStatus } from "@/lib/labels";
 import { validateName, validateVietnamMobile } from "@/lib/validation";
-import { Badge, Button, EmptyState, ErrorNotice, Field, Meter, Notice, PageHeader, Pagination, Panel, Segmented, SkeletonRows, BackButton } from "@/components/ui/primitives";
+import { Badge, Button, ButtonLink, EmptyState, ErrorNotice, Field, Meter, Notice, PageHeader, Pagination, Panel, Segmented, SkeletonRows, BackButton } from "@/components/ui/primitives";
 import { ConflictList } from "@/components/ui/conflict-dialog";
 import { AccountMenu } from "@/components/ui/account-menu";
 import { rememberWorkspace } from "@/lib/auth/workspace";
@@ -36,6 +37,42 @@ function rememberCenter(centerId: string) {
   } catch {
     /* storage unavailable: the link still works */
   }
+}
+
+const reminderKey = "tm.backup-password-reminder.snoozed-until";
+const reminderSnooze = 14 * 24 * 60 * 60 * 1000;
+
+/**
+ * Nudges a student who can only sign in with Google to add a backup password (Cài đặt → Mật khẩu), so a Google
+ * outage does not lock them out. "Để sau" hides it on this device for two weeks.
+ */
+function BackupPasswordReminder() {
+  const { account } = useAccount(true);
+  const [snoozed, setSnoozed] = useState(true);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try { setSnoozed(Number(window.localStorage.getItem(reminderKey) ?? 0) > Date.now()); }
+      catch { setSnoozed(false); }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  if (!account || account.hasPassword || snoozed) return null;
+
+  function snooze() {
+    try { window.localStorage.setItem(reminderKey, String(Date.now() + reminderSnooze)); } catch { /* private mode */ }
+    setSnoozed(true);
+  }
+
+  return (
+    <Notice
+      tone="info"
+      title="Đặt mật khẩu dự phòng"
+      onDismiss={snooze}
+      action={<ButtonLink size="sm" href="/settings/password" icon={<KeyRound aria-hidden="true" />}>Đặt ngay</ButtonLink>}
+    >
+      Bạn đang chỉ đăng nhập được bằng Google. Đặt thêm mật khẩu để vẫn vào được tài khoản này bằng email khi Google gặp sự cố. Bấm × để nhắc lại sau.
+    </Notice>
+  );
 }
 
 export function StudentFrame({ children }: { children: ReactNode }) {
@@ -78,7 +115,7 @@ export function StudentFrame({ children }: { children: ReactNode }) {
         <span className="only-wide"><AccountMenu roleLabel="Học sinh" /></span>
         <span className="only-narrow"><AccountMenu variant="compact" roleLabel="Học sinh" /></span>
       </header>
-      <main className="student-main">{children}</main>
+      <main className="student-main"><BackupPasswordReminder />{children}</main>
     </div>
   );
 }

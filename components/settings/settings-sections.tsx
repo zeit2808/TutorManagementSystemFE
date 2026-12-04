@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   BadgeCheck,
   CheckCircle2,
-  ExternalLink,
   GraduationCap,
   KeyRound,
   Link2,
@@ -62,7 +61,7 @@ export function SettingsHome() {
   const summaries: Record<string, string> = {
     "/settings/profile": account ? (account.phoneNumber ? formatPhone(account.phoneNumber) : "Chưa có số điện thoại") : "…",
     "/settings/email": account ? `${account.email}${account.emailVerified ? " · đã xác minh" : " · chưa xác minh"}` : "…",
-    "/settings/password": account ? (account.hasPassword ? "Đã đặt mật khẩu" : "Đăng nhập bằng Google") : "…",
+    "/settings/password": account ? (account.hasPassword ? "Đã đặt mật khẩu" : "Chưa có mật khẩu dự phòng") : "…",
     "/settings/google": account ? (account.hasGoogle ? "Đã liên kết" : "Chưa liên kết") : "…",
     "/settings/sessions": "Thiết bị này và các thiết bị khác",
     "/settings/appearance": themeOptions.find((option) => option.value === preference)?.label ?? "Theo thiết bị",
@@ -341,23 +340,93 @@ function EmailChange({ account }: { account: CurrentUser }) {
 
 export function PasswordSettings() {
   const { account, gate } = useLoadedAccount();
+  const description = account && !account.hasPassword
+    ? "Đặt mật khẩu dự phòng để vẫn vào được chính tài khoản này khi đăng nhập Google gặp sự cố."
+    : "Đổi mật khẩu giữ lại phiên đang dùng và đăng xuất mọi thiết bị khác.";
   return (
-    <SettingsPanel icon={KeyRound} title="Mật khẩu" description="Đổi mật khẩu giữ lại phiên đang dùng và đăng xuất mọi thiết bị khác.">
-      {gate ?? (account && (account.hasPassword ? <ChangePasswordForm /> : <GoogleOnlyNotice />))}
+    <SettingsPanel icon={KeyRound} title="Mật khẩu" description={description}>
+      {gate ?? (account && (account.hasPassword ? <ChangePasswordForm /> : <BackupPasswordForm account={account} />))}
     </SettingsPanel>
   );
 }
 
-function GoogleOnlyNotice() {
+const usernamePattern = /^[a-zA-Z0-9._-]{3,50}$/;
+
+/**
+ * Backup password for an account created with Google. The same account then also opens with its email (or the
+ * username chosen here) and this password; no second account is created. The server asks for a fresh Google
+ * sign-in of the linked Google account, so a device left signed in cannot be used to add a password.
+ */
+function BackupPasswordForm({ account }: { account: CurrentUser }) {
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [username, setUsername] = useState("");
+  const [touched, setTouched] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const save = useAction({ redirectOnUnauthorized: false });
+  const { reload } = useAccount(false);
+  const canPickUsername = !account.username;
+
+  const errors = {
+    next: isStrongPassword(next) ? null : "Mật khẩu chưa đạt đủ yêu cầu.",
+    confirm: confirm === next ? null : "Hai mật khẩu chưa trùng khớp.",
+    username: !canPickUsername || !username.trim() || usernamePattern.test(username.trim()) ? null
+      : "3–50 ký tự: chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.",
+  };
+  const ready = !Object.values(errors).some(Boolean);
+
+  async function submit(idToken: string) {
+    setTouched(true);
+    setMessage(null);
+    if (!ready) return;
+    const chosen = canPickUsername && username.trim() ? username.trim() : null;
+    const ok = await save.run(async () => {
+      await authApi.setPassword({ idToken, newPassword: next, confirmPassword: confirm, username: chosen });
+      return true;
+    });
+    if (ok) {
+      setNext("");
+      setConfirm("");
+      setUsername("");
+      setTouched(false);
+      setMessage(`Đã đặt mật khẩu. Khi không vào được bằng Google, hãy đăng nhập bằng ${account.email}${chosen ? ` hoặc ${chosen}` : ""} và mật khẩu này.`);
+      await reload();
+    }
+  }
+
   return (
     <SettingsCard>
-      <div className="settings-status">
-        <ShieldCheck aria-hidden="true" />
-        <div>
-          <strong>Đăng nhập bằng Google, không có mật khẩu riêng</strong>
-          <p>Tài khoản này được tạo khi đăng nhập Google nên hệ thống không lưu mật khẩu nào. Mật khẩu và xác minh 2 bước do Google quản lý.</p>
+      <div className="settings-body">
+        {message && <Notice tone="success" onDismiss={() => setMessage(null)}>{message}</Notice>}
+        <div className="settings-status">
+          <ShieldCheck aria-hidden="true" />
+          <div>
+            <strong>Hiện chỉ đăng nhập được bằng Google</strong>
+            <p>Đặt thêm mật khẩu để vẫn vào được <strong>chính tài khoản này</strong> (cùng lớp học, cùng học phí) bằng email <strong>{account.email}</strong>{account.username ? <> hoặc tên đăng nhập <strong>{account.username}</strong></> : null} khi Google gặp sự cố.</p>
+          </div>
         </div>
-        <a className="btn btn-secondary" href="https://myaccount.google.com/security" target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" />Bảo mật Google</a>
+        <div className="settings-steps">
+          <div className="settings-pair">
+            <Field label="1. Mật khẩu mới" required error={touched ? errors.next : null}>
+              {(id, describedBy) => <input id={id} aria-describedby={describedBy} type="password" autoComplete="new-password" value={next} onChange={(event) => setNext(event.target.value)} />}
+            </Field>
+            <Field label="Nhập lại mật khẩu" required error={touched ? errors.confirm : null}>
+              {(id, describedBy) => <input id={id} aria-describedby={describedBy} type="password" autoComplete="new-password" value={confirm} onChange={(event) => setConfirm(event.target.value)} />}
+            </Field>
+          </div>
+          <PasswordChecklist password={next} />
+          {canPickUsername && (
+            <Field label="Tên đăng nhập (không bắt buộc)" error={touched ? errors.username : null} hint="Dễ nhớ hơn email. Không đổi được sau khi đặt.">
+              {(id, describedBy) => <input id={id} aria-describedby={describedBy} autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(event) => setUsername(event.target.value)} />}
+            </Field>
+          )}
+          <div className="field">
+            <span className="field-label">2. Xác nhận bằng tài khoản Google của bạn</span>
+            {ready ? <GoogleButton text="signin_with" onCredential={(token) => void submit(token)} /> : <p className="settings-placeholder">Điền mật khẩu hợp lệ ở bước 1 trước</p>}
+          </div>
+        </div>
+        {save.pending && <p className="col-muted inline-status"><LoaderCircle className="spin" aria-hidden="true" />Đang đặt mật khẩu…</p>}
+        <ErrorNotice error={save.error} />
       </div>
     </SettingsCard>
   );

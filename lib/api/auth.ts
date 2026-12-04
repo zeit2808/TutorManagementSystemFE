@@ -10,6 +10,14 @@ export interface LoginRequest {
   password: string;
 }
 
+/** Backup password for an account that signs in with Google only; idToken is a Google sign-in from the last 10 minutes. */
+export interface SetPasswordRequest {
+  idToken: string;
+  newPassword: string;
+  confirmPassword: string;
+  username?: string | null;
+}
+
 export interface ChangePasswordRequest {
   currentPassword: string;
   newPassword: string;
@@ -57,6 +65,13 @@ export const authApi = {
     return apiRequest<{ linked: boolean }>("/auth/google/link", {
       method: "POST",
       body: { idToken, currentPassword },
+    });
+  },
+
+  setPassword(input: SetPasswordRequest) {
+    return apiRequest<void>("/auth/password/set", {
+      method: "POST",
+      body: input,
     });
   },
 

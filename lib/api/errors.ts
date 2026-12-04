@@ -5,7 +5,7 @@
  */
 export const errorMessages: Record<string, string> = {
   // Authentication & session
-  invalid_credentials: "Tên đăng nhập hoặc mật khẩu chưa đúng.",
+  invalid_credentials: "Email/tên đăng nhập hoặc mật khẩu chưa đúng.",
   unauthorized: "Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.",
   invalid_identity: "Không xác định được tài khoản. Vui lòng đăng nhập lại.",
   invalid_refresh_token: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
@@ -18,6 +18,10 @@ export const errorMessages: Record<string, string> = {
     "Email này là tài khoản học sinh. Tài khoản học sinh không thể làm thành viên trung tâm; hãy dùng email khác.",
   google_account_already_linked: "Tài khoản Google này đã liên kết với một tài khoản khác.",
   password_not_configured: "Tài khoản này chưa có mật khẩu cục bộ.",
+  password_already_set: "Tài khoản đã có mật khẩu. Hãy dùng chức năng đổi mật khẩu.",
+  google_reauthentication_required:
+    "Cần đăng nhập lại bằng đúng tài khoản Google của tài khoản này (trong vòng 10 phút) rồi thử lại.",
+  invalid_username: "Tên đăng nhập cần 3–50 ký tự: chữ không dấu, số, dấu chấm, gạch dưới hoặc gạch ngang.",
   invalid_current_password: "Mật khẩu hiện tại chưa đúng.",
   password_unchanged: "Mật khẩu mới phải khác mật khẩu hiện tại.",
   weak_password: "Mật khẩu mới chưa đáp ứng chính sách bảo mật.",
