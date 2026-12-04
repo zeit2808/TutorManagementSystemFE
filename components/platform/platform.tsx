@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { NavLink } from "@/components/ui/nav-link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowRight, BookOpen, Building2, Check, Coins, FileClock, Inbox, LoaderCircle, Mail, MailPlus, Pause, Pencil, Play, Plus, RefreshCcw, Search, Send, ShieldAlert, X } from "lucide-react";
+import { ArrowRight, BookOpen, Building2, Check, ClipboardList, Coins, FileClock, Inbox, LoaderCircle, Mail, MailPlus, Pause, Pencil, Play, Plus, RefreshCcw, Search, Send, ShieldAlert, X } from "lucide-react";
 import { ApiError, authApi, identityApi, organizationsApi, type Center, type CenterChangeRequest, type CenterInvitation, type ChangeQueueStatus, type MemberInvitation } from "@/lib/api";
 import { useSessionUser } from "@/lib/auth/session";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
@@ -64,7 +64,8 @@ export function PlatformFrame({ children }: { children: ReactNode }) {
         <nav className="side-nav" aria-label="Điều hướng nền tảng">
           <div className="side-nav-group">
             <span className="side-nav-label">Nền tảng</span>
-            <NavLink href="/platform" active={pathname.startsWith("/platform") && !pathname.startsWith("/platform/changes") && !pathname.startsWith("/platform/email") && !pathname.startsWith("/platform/payroll")} icon={<Building2 aria-hidden="true" />}>Trung tâm</NavLink>
+            <NavLink href="/platform" active={pathname.startsWith("/platform") && !pathname.startsWith("/platform/changes") && !pathname.startsWith("/platform/email") && !pathname.startsWith("/platform/payroll") && !pathname.startsWith("/platform/applications")} icon={<Building2 aria-hidden="true" />}>Trung tâm</NavLink>
+            <NavLink href="/platform/applications" active={pathname.startsWith("/platform/applications")} icon={<ClipboardList aria-hidden="true" />}>Đơn đăng ký</NavLink>
             <NavLink href="/platform/changes" active={pathname.startsWith("/platform/changes")} icon={<FileClock aria-hidden="true" />}>Yêu cầu thay đổi</NavLink>
             <NavLink href="/platform/payroll" active={pathname.startsWith("/platform/payroll")} icon={<Coins aria-hidden="true" />}>Lương & thu nhập</NavLink>
             <NavLink href="/platform/email" active={pathname.startsWith("/platform/email")} icon={<Mail aria-hidden="true" />}>Email hệ thống</NavLink>
@@ -256,7 +257,7 @@ function CreateCenterDialog({ onClose, onCreated, resubmit }: { onClose: () => v
       <div className="form-grid">
         {input("legalName", "Tên pháp lý", { span: true })}
         {input("displayName", "Tên hiển thị")}
-        {input("taxCode", "Mã số thuế", { hint: "10 số, có thể kèm -XXX." })}
+        {input("taxCode", "Mã số thuế", { hint: "10 số (có thể kèm -XXX); hộ kinh doanh dùng 12 số CCCD của chủ hộ." })}
         {input("businessRegistrationNumber", "Số ĐKKD", { required: false })}
         {input("contactPhone", "Điện thoại liên hệ", { type: "tel" })}
         {input("address", "Địa chỉ", { span: true })}

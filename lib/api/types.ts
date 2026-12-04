@@ -1310,3 +1310,76 @@ export interface PayrollConfigOverview {
   currentMonth: string;
   centers: PayrollCenterConfigSummary[];
 }
+
+// Center applications ("xin dùng hệ thống"): docs/KE-HOACH-KIEN-TRUC-VA-VAN-HANH.md, mục 5.
+export type CenterApplicationStatus = "EmailPending" | "Submitted" | "Approved" | "Rejected" | "Expired";
+export type CenterApplicationScale = "Under30" | "From30To100" | "From100To300" | "Over300";
+
+export interface SubmitCenterApplicationRequest {
+  centerName: string;
+  province: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  scale: CenterApplicationScale;
+  note?: string | null;
+  captchaToken?: string | null;
+}
+
+/** What the applicant sees through the private status link. */
+export interface CenterApplicationStatusView {
+  centerName: string;
+  status: CenterApplicationStatus;
+  createdAtUtc: string;
+  emailConfirmedAtUtc?: string | null;
+  reviewedAtUtc?: string | null;
+  rejectionReason?: string | null;
+  /** Only in the first answer to the confirm link. */
+  statusToken?: string | null;
+}
+
+export interface CenterApplication {
+  id: string;
+  centerName: string;
+  province: string;
+  contactName: string;
+  email: string;
+  phone: string;
+  scale: CenterApplicationScale;
+  note?: string | null;
+  status: CenterApplicationStatus;
+  createdAtUtc: string;
+  expiresAtUtc: string;
+  emailConfirmedAtUtc?: string | null;
+  reviewedAtUtc?: string | null;
+  reviewedByUserId?: string | null;
+  reviewedByName?: string | null;
+  reviewNote?: string | null;
+  centerId?: string | null;
+}
+
+export interface CenterApplicationCounts {
+  emailPending: number;
+  submitted: number;
+  approved: number;
+  rejected: number;
+  expired: number;
+}
+
+export interface ApproveCenterApplicationRequest {
+  legalName: string;
+  displayName?: string | null;
+  taxCode: string;
+  businessRegistrationNumber?: string | null;
+  address: string;
+  contactPhone?: string | null;
+}
+
+export interface ApproveCenterApplicationResult {
+  application: CenterApplication;
+  centerId: string;
+  invitationSent: boolean;
+  invitationExpiresAtUtc?: string | null;
+  invitationProblemCode?: string | null;
+  invitationProblem?: string | null;
+}

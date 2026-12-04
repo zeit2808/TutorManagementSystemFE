@@ -16,7 +16,8 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
   const [touched, setTouched] = useState(false);
   const action = useAction({ redirectOnUnauthorized: false });
 
-  const usernameError = username.trim().length < 3 || username.trim().length > 50 ? "Tên đăng nhập cần 3–50 ký tự." : null;
+  // The backend accepts a username or the account's email (Google accounts with a backup password have no username).
+  const usernameError = username.trim().length < 3 || username.trim().length > 254 ? "Nhập email hoặc tên đăng nhập (3–254 ký tự)." : null;
   const passwordError = password.length < 8 || password.length > 128 ? "Mật khẩu cần 8–128 ký tự." : null;
 
   async function submit(event: React.FormEvent) {
@@ -32,7 +33,7 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
 
   return (
     <form className="stack" onSubmit={submit} noValidate>
-      <Field label="Tên đăng nhập" required error={touched ? usernameError : null}>
+      <Field label="Email hoặc tên đăng nhập" required error={touched ? usernameError : null}>
         {(id) => <input id={id} name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(event) => setUsername(event.target.value)} />}
       </Field>
       <Field label="Mật khẩu" required error={touched ? passwordError : null}>

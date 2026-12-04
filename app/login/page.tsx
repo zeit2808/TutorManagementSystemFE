@@ -16,7 +16,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <AuthShell
       title="Đăng nhập"
-      description="Đăng nhập bằng tên đăng nhập và mật khẩu, hoặc bằng Google. Học sinh dùng Google; nhân sự trung tâm dùng được Google sau khi đã liên kết."
+      description="Đăng nhập bằng email hoặc tên đăng nhập kèm mật khẩu, hoặc bằng Google. Học sinh đã đặt mật khẩu dự phòng vẫn vào được khi Google gặp sự cố."
       footer={<><span>Có email mời mở trung tâm?</span><ButtonLink size="sm" variant="soft" href="/accept-invitation" icon={<MailOpen aria-hidden="true" />}>Tạo tài khoản từ lời mời</ButtonLink></>}
     >
       {success && <Notice tone="success">{success}</Notice>}
