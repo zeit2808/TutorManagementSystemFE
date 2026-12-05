@@ -27,9 +27,9 @@ export function AuthShell({ title, description, children, footer, wide }: AuthSh
         </div>
         <p className="auth-story-foot">Tài khoản quản lý được tạo qua lời mời; học sinh đăng nhập bằng Google. Chủ trung tâm mới: <Link href="/apply">đăng ký sử dụng</Link>.</p>
       </section>
-      <section className="auth-form-area">
+      <section className={wide ? "auth-form-area auth-form-area-wide" : "auth-form-area"}>
         <BackButton href="/" className="auth-home">Trang chủ</BackButton>
-        <div className={wide ? "auth-card auth-card-wide" : "auth-card"}>
+        <div className="auth-card">
           <header>
             <h1>{title}</h1>
             <p>{description}</p>
