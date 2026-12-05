@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   BadgeCheck,
   CheckCircle2,
@@ -24,10 +23,9 @@ import {
   UserRound,
 } from "lucide-react";
 import { authApi, identityApi, type CurrentUser, type EmailChangeStarted } from "@/lib/api";
-import { accountName, clearAccount, setAccount, useAccount } from "@/lib/auth/account";
+import { accountName, setAccount, useAccount } from "@/lib/auth/account";
 import { useSessionUser, type SessionUser } from "@/lib/auth/session";
-import { useLogout } from "@/lib/auth/use-logout";
-import { forgetWorkspace } from "@/lib/auth/workspace";
+import { leaveSignedOut, useLogout } from "@/lib/auth/use-logout";
 import { useAction } from "@/lib/hooks/use-resource";
 import { useNow } from "@/lib/hooks/use-now";
 import { formatPhone, initials } from "@/lib/format";
@@ -573,7 +571,6 @@ function GoogleLink({ account, user }: { account: CurrentUser; user: SessionUser
 /* ───────── Sessions ───────── */
 
 export function SessionsSettings() {
-  const router = useRouter();
   const { logout, pending } = useLogout();
   const [confirmAll, setConfirmAll] = useState(false);
   return (
@@ -606,9 +603,7 @@ export function SessionsSettings() {
         onClose={() => setConfirmAll(false)}
         onConfirm={async () => {
           await authApi.logoutAll();
-          clearAccount();
-          forgetWorkspace();
-          router.replace("/login");
+          leaveSignedOut("/login");
         }}
       >
         <p>Bạn sẽ cần đăng nhập lại trên tất cả thiết bị.</p>

@@ -3,8 +3,9 @@
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { CalendarDays, CheckCircle2, GraduationCap, Home, LoaderCircle, LogOut, UserRoundX } from "lucide-react";
-import { academicsApi, authApi, ApiError, type ScheduleCheck, type WeeklySlot } from "@/lib/api";
+import { academicsApi, ApiError, type ScheduleCheck, type WeeklySlot } from "@/lib/api";
 import { useSessionUser } from "@/lib/auth/session";
+import { useLogout } from "@/lib/auth/use-logout";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
 import { formatDate, formatDateTime, formatDuration } from "@/lib/format";
 import { validateName, validateVietnamMobile } from "@/lib/validation";
@@ -36,13 +37,13 @@ function Waiting({ text }: { text: string }) {
 }
 
 function StaffAccountNotice() {
-  const router = useRouter();
+  const { logout, pending } = useLogout();
   return (
     <div className="stack">
       <Notice tone="warning" title="Trang này dành cho tài khoản học sinh">
         Bạn đang đăng nhập bằng tài khoản nhân sự trung tâm. Đăng xuất rồi đăng nhập bằng tài khoản Google của học sinh để tiếp tục.
       </Notice>
-      <Button icon={<LogOut aria-hidden="true" />} onClick={() => void authApi.logout().then(() => router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`))}>
+      <Button icon={<LogOut aria-hidden="true" />} pending={pending} onClick={() => void logout(`/login?next=${encodeURIComponent(window.location.pathname)}`)}>
         Đăng xuất và đổi tài khoản
       </Button>
     </div>
