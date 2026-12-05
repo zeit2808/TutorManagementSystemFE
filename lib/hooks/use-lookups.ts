@@ -46,6 +46,7 @@ export async function loadCenterLookups(centerId: string): Promise<CenterLookups
   };
 }
 
+/** Shared by every screen of the center, so moving between them reuses the lists instead of reloading them. */
 export function useCenterLookups(centerId: string) {
-  return useResource(() => loadCenterLookups(centerId), [centerId]);
+  return useResource(() => loadCenterLookups(centerId), [centerId], { cacheKey: "center-lookups" });
 }
