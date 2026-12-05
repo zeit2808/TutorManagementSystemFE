@@ -421,14 +421,14 @@ function RevisionList({ revisions, studentName, lookups }: { revisions: Attendan
           <li key={revision.version}>
             <header>
               <strong>v{revision.version} · {revisionActions[revision.action] ?? revision.action}</strong>
-              <span>{formatDateTime(revision.createdAtUtc)} · {revision.actorName ?? `người thao tác ${revision.actorUserId.slice(0, 8)}`}</span>
+              <span>{formatDateTime(revision.createdAtUtc)} · {revision.actorName ?? "Tài khoản không còn trong trung tâm"}</span>
             </header>
             {revision.reason && <p className="revision-reason">“{revision.reason}”</p>}
             {(changes.length > 0 || teacherChanged) && (
               <ul>
                 {teacherChanged && <li>Giáo viên thực tế: {lookups.teacherById.get(revision.before.actualTeacherId ?? "")?.fullName ?? "chưa chọn"} → {lookups.teacherById.get(revision.after.actualTeacherId ?? "")?.fullName ?? "chưa chọn"}</li>}
                 {changes.slice(0, 12).map((row) => (
-                  <li key={row.studentId}>{studentName.get(row.studentId) ?? row.studentId.slice(0, 8)}: {markLabels[before.get(row.studentId)?.mark ?? "Unknown"]} → <strong>{markLabels[row.mark]}</strong></li>
+                  <li key={row.studentId}>{studentName.get(row.studentId) ?? "Học sinh không còn trong lớp"}: {markLabels[before.get(row.studentId)?.mark ?? "Unknown"]} → <strong>{markLabels[row.mark]}</strong></li>
                 ))}
                 {changes.length > 12 && <li>… và {changes.length - 12} học sinh khác</li>}
               </ul>

@@ -17,6 +17,7 @@ import type {
   ClassStudent,
   DirectoryCenter,
   DirectoryCenterDetail,
+  RegistrationCenter,
   Enrollment,
   Guid,
   IsoDate,
@@ -314,6 +315,10 @@ export const academicsApi = {
   },
   directorySubjects() {
     return apiRequest<string[]>("/directory/subjects");
+  },
+  /** Name of an approved center for the page its registration link opens, listed in the directory or not. */
+  registrationCenter(centerId: Guid) {
+    return apiRequest<RegistrationCenter>(`/centers/${centerId}/registration-center`);
   },
   directoryCenter(centerId: Guid, subject?: string) {
     return apiRequest<DirectoryCenterDetail>(`/directory/centers/${centerId}`, { query: { subject } });

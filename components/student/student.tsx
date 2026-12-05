@@ -20,19 +20,35 @@ import { rememberWorkspace } from "@/lib/auth/workspace";
 const RECENT_KEY = "tm.student.recentCenters";
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
-function readRecent(): string[] {
+/** A center opened on this browser. Older entries were bare ids and have no name until the center is opened again. */
+interface RecentCenter {
+  id: string;
+  name?: string;
+}
+
+function readRecent(): RecentCenter[] {
   try {
     const raw = window.localStorage.getItem(RECENT_KEY);
     const parsed = raw ? (JSON.parse(raw) as unknown) : [];
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string" && GUID.test(item)).slice(0, 5) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item): RecentCenter | null => {
+        if (typeof item === "string") return GUID.test(item) ? { id: item } : null;
+        if (item && typeof item === "object" && typeof item.id === "string" && GUID.test(item.id)) {
+          return { id: item.id, name: typeof item.name === "string" ? item.name : undefined };
+        }
+        return null;
+      })
+      .filter((item): item is RecentCenter => item !== null)
+      .slice(0, 5);
   } catch {
     return [];
   }
 }
 
-function rememberCenter(centerId: string) {
+function rememberCenter(centerId: string, name: string) {
   try {
-    const next = [centerId, ...readRecent().filter((item) => item !== centerId)].slice(0, 5);
+    const next = [{ id: centerId, name }, ...readRecent().filter((item) => item.id !== centerId)].slice(0, 5);
     window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
   } catch {
     /* storage unavailable: the link still works */
@@ -124,7 +140,7 @@ export function StudentHome() {
   const router = useRouter();
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [recent, setRecent] = useState<string[]>([]);
+  const [recent, setRecent] = useState<RecentCenter[]>([]);
   useEffect(() => {
     const timer = window.setTimeout(() => setRecent(readRecent()), 0);
     return () => window.clearTimeout(timer);
@@ -133,7 +149,7 @@ export function StudentHome() {
   function open(event: React.FormEvent) {
     event.preventDefault();
     const match = value.match(GUID);
-    if (!match) return setError("Dán đường dẫn đăng ký hoặc mã trung tâm (dạng xxxxxxxx-xxxx-…) do trung tâm gửi.");
+    if (!match) return setError("Dán nguyên đường dẫn đăng ký trung tâm đã gửi cho bạn.");
     router.push(`/student/centers/${match[0].toLowerCase()}`);
   }
 
@@ -144,7 +160,7 @@ export function StudentHome() {
       <div className="detail-grid">
         <Panel title="Vào trung tâm bằng đường dẫn">
           <form className="panel-body stack" onSubmit={open} noValidate>
-            <Field label="Đường dẫn hoặc mã trung tâm" required error={error}>
+            <Field label="Đường dẫn đăng ký" required error={error}>
               {(id) => <input id={id} value={value} onChange={(event) => { setValue(event.target.value); setError(null); }} placeholder="https://…/student/centers/…" />}
             </Field>
             <Button type="submit" variant="primary" icon={<ArrowRight aria-hidden="true" />}>Mở trung tâm</Button>
@@ -155,8 +171,8 @@ export function StudentHome() {
             <EmptyState icon={<School aria-hidden="true" />} title="Chưa có trung tâm nào">Danh sách được lưu trên trình duyệt này sau khi bạn mở một trung tâm.</EmptyState>
           ) : (
             <ul className="link-list">
-              {recent.map((centerId) => (
-                <li key={centerId}><Link href={`/student/centers/${centerId}`}><School aria-hidden="true" /><span>Trung tâm <code className="code">{centerId.slice(0, 8)}</code></span><ArrowRight aria-hidden="true" /></Link></li>
+              {recent.map((center) => (
+                <li key={center.id}><Link href={`/student/centers/${center.id}`}><School aria-hidden="true" /><span>{center.name ?? "Trung tâm đã mở trước đây"}</span><ArrowRight aria-hidden="true" /></Link></li>
               ))}
             </ul>
           )}
@@ -281,17 +297,19 @@ type Tab = "open" | "applications" | "classes" | "schedule";
 
 export function StudentCenter({ centerId }: { centerId: string }) {
   const [tab, setTab] = useState<Tab>("open");
-  useEffect(() => rememberCenter(centerId), [centerId]);
   const myClasses = useResource(() => academicsApi.myClasses(centerId), [centerId]);
-  // The directory name is shown when the center is listed; otherwise only the code is known.
-  const listed = useResource(() => academicsApi.directoryCenter(centerId).catch(() => null), [centerId]);
+  // Named whether or not the center is listed in the directory: the student came here by its link.
+  const center = useResource(() => academicsApi.registrationCenter(centerId).catch(() => null), [centerId]);
+  const centerName = center.data?.name;
+  useEffect(() => {
+    if (centerName) rememberCenter(centerId, centerName);
+  }, [centerId, centerName]);
 
   return (
     <>
       <BackButton href="/student/find">Chọn trung tâm khác</BackButton>
       <PageHeader
-        title={listed.data?.name ?? "Trung tâm của bạn"}
-        description={<>Mã trung tâm <code className="code">{centerId}</code></>}
+        title={centerName ?? (center.loading ? "Đang tải…" : "Trung tâm")}
         meta={<Segmented label="Mục" value={tab} onChange={setTab} options={[
           { value: "open", label: "Lớp đang tuyển" },
           { value: "applications", label: "Đơn của tôi" },

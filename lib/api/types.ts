@@ -302,6 +302,11 @@ export interface TeachingSession {
 
 export type SessionStatus = "Scheduled" | "Cancelled" | "NotHeld";
 
+export interface RegistrationCenter {
+  id: Guid;
+  name: string;
+}
+
 export interface DirectoryCenter {
   id: Guid;
   name: string;
