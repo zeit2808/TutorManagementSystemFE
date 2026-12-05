@@ -3,12 +3,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BookOpen } from "lucide-react";
+import { mayHaveSession } from "@/lib/api";
 import { ensureSession } from "@/lib/auth/session";
 
-/** Quietly restores an existing session so returning users go straight to work. */
+/** Quietly restores an existing session so returning users go straight to work. Skipped for a browser that never signed in. */
 function useHasSession() {
   const [signedIn, setSignedIn] = useState(false);
   useEffect(() => {
+    if (!mayHaveSession()) return;
     let active = true;
     ensureSession().then(() => active && setSignedIn(true)).catch(() => undefined);
     return () => {
