@@ -80,16 +80,43 @@ function notifySession() {
   }
 }
 
+/**
+ * The refresh cookie is HttpOnly, so scripts cannot see whether one exists. This flag (no secret, just "1") remembers
+ * that this browser signed in, so public pages only try to restore a session when there may be one, instead of
+ * logging a 401 on every visit by a signed-out user.
+ */
+const SESSION_HINT_KEY = "tm.signed-in";
+
+function writeSessionHint(signedIn: boolean) {
+  try {
+    if (signedIn) window.localStorage.setItem(SESSION_HINT_KEY, "1");
+    else window.localStorage.removeItem(SESSION_HINT_KEY);
+  } catch {
+    // Storage blocked (private mode, server render): public pages then simply skip the restore.
+  }
+}
+
+/** False when this browser has never signed in or has signed out since, so a refresh would only return 401. */
+export function mayHaveSession() {
+  try {
+    return window.localStorage.getItem(SESSION_HINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function setAccessToken(tokens: TokenResponse) {
   session = {
     token: tokens.accessToken,
     expiresAt: Date.now() + Math.max(1, tokens.expiresIn - 15) * 1000,
   };
+  writeSessionHint(true);
   notifySession();
 }
 
 export function clearAccessToken() {
   session = null;
+  writeSessionHint(false);
   notifySession();
 }
 
