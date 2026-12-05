@@ -5,6 +5,9 @@ import type {
   TokenResponse,
 } from "./types";
 
+/** How long sign-out waits for the server before leaving anyway (the login page then shows the partial notice). */
+const LOGOUT_WAIT_MS = 5_000;
+
 export interface LoginRequest {
   username: string;
   password: string;
@@ -131,9 +134,18 @@ export const authApi = {
     });
   },
 
+  /**
+   * Signing out must not hang on a slow server: wait at most LOGOUT_WAIT_MS, and send with keepalive so the
+   * request still reaches the server when the page is unloaded right after.
+   */
   async logout() {
     try {
-      await apiRequest<void>("/auth/logout", { method: "POST", auth: "none" });
+      await apiRequest<void>("/auth/logout", {
+        method: "POST",
+        auth: "none",
+        keepalive: true,
+        signal: AbortSignal.timeout(LOGOUT_WAIT_MS),
+      });
     } finally {
       clearAccessToken();
     }

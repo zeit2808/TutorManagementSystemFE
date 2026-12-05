@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, Building2, LogIn, LogOut } from "lucide-react";
-import { authApi, identityApi } from "@/lib/api";
+import { identityApi } from "@/lib/api";
 import { useSessionUser } from "@/lib/auth/session";
+import { useLogout } from "@/lib/auth/use-logout";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
 import { formatDateTime } from "@/lib/format";
 import { roleLabel } from "@/lib/labels";
@@ -37,6 +38,7 @@ function InvitationDetails({ token }: { token: string }) {
   const preview = useResource(() => identityApi.previewInvitation(token), [token]);
   const { user, status } = useSessionUser();
   const accept = useAction({ redirectOnUnauthorized: false });
+  const { logout, pending: switching } = useLogout();
 
   if (!preview.data) {
     return preview.error ? <ErrorNotice error={preview.error} /> : <SkeletonRows rows={3} columns={1} />;
@@ -49,9 +51,8 @@ function InvitationDetails({ token }: { token: string }) {
     if (result) router.replace(`/centers/${result.centerId}`);
   }
 
-  async function switchAccount() {
-    await authApi.logout();
-    router.replace(`/login?next=${encodeURIComponent(here)}`);
+  function switchAccount() {
+    void logout(`/login?next=${encodeURIComponent(here)}`);
   }
 
   return (
@@ -74,7 +75,7 @@ function InvitationDetails({ token }: { token: string }) {
             <Button variant="primary" className="btn-block" icon={<ArrowRight aria-hidden="true" />} pending={accept.pending} status={accept.status} onClick={() => void acceptSignedIn()}>
               Chấp nhận và vào trung tâm
             </Button>
-            <Button variant="ghost" className="btn-block" icon={<LogOut aria-hidden="true" />} onClick={() => void switchAccount()}>Đăng nhập tài khoản khác</Button>
+            <Button variant="ghost" className="btn-block" icon={<LogOut aria-hidden="true" />} pending={switching} onClick={switchAccount}>Đăng nhập tài khoản khác</Button>
           </>
         ) : (
           <>
