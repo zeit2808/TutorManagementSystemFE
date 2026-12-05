@@ -214,6 +214,11 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   }
 
   if (!response.ok || (envelope && !envelope.success)) throw errorFrom(response, envelope);
+  const method = (fetchOptions.method ?? "GET").toUpperCase();
+  if (method !== "GET" && method !== "HEAD" && typeof window !== "undefined") {
+    // Something changed on the server: screens must not show remembered copies of it (useResource listens).
+    window.dispatchEvent(new CustomEvent("tm:mutated"));
+  }
   return (envelope?.data ?? undefined) as T;
 }
 

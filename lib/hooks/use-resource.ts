@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api";
 
 export interface Resource<T> {
@@ -13,21 +13,80 @@ export interface Resource<T> {
 }
 
 /**
+ * Remembered results, so a screen the visitor saw a moment ago opens with its data at once and refreshes it in
+ * the background (stale-while-revalidate) instead of showing a skeleton again. Kept in memory only, for a few
+ * minutes, and dropped entirely after any change the client makes (tm:mutated) and on sign-out (tm:session), so a
+ * remembered copy is never older than the last thing this browser did.
+ */
+const CACHE_TTL_MS = 5 * 60_000;
+const CACHE_MAX_ENTRIES = 80;
+const resourceCache = new Map<string, { value: unknown; at: number }>();
+
+function readCache<T>(key: string): T | undefined {
+  if (typeof window === "undefined") return undefined;
+  const entry = resourceCache.get(key);
+  if (!entry) return undefined;
+  if (Date.now() - entry.at > CACHE_TTL_MS) {
+    resourceCache.delete(key);
+    return undefined;
+  }
+  return entry.value as T;
+}
+
+function writeCache(key: string, value: unknown) {
+  resourceCache.delete(key);
+  resourceCache.set(key, { value, at: Date.now() });
+  while (resourceCache.size > CACHE_MAX_ENTRIES) {
+    const oldest = resourceCache.keys().next().value;
+    if (oldest === undefined) break;
+    resourceCache.delete(oldest);
+  }
+}
+
+export function clearResourceCache() {
+  resourceCache.clear();
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("tm:mutated", clearResourceCache);
+  window.addEventListener("tm:session", (event) => {
+    if (!(event as CustomEvent<{ authenticated?: boolean }>).detail?.authenticated) clearResourceCache();
+  });
+}
+
+export interface ResourceOptions {
+  /**
+   * Shares remembered data between screens that load the same thing (center lookups). Without it the key is this
+   * screen's path, the loader's source and its dependencies.
+   */
+  cacheKey?: string;
+}
+
+/**
  * Loads data for a client screen. A 401 that survives the silent refresh
  * sends the visitor back to sign-in with a return path; every other error is
- * kept for the screen to explain in place.
+ * kept for the screen to explain in place. Data seen in the last few minutes
+ * shows at once while a fresh copy loads.
  */
-export function useResource<T>(loader: () => Promise<T>, deps: unknown[]): Resource<T> {
+export function useResource<T>(loader: () => Promise<T>, deps: unknown[], options: ResourceOptions = {}): Resource<T> {
   const router = useRouter();
-  const [data, setDataState] = useState<T | undefined>(undefined);
+  // usePathname, not window.location: during a client navigation the address bar changes only after this renders.
+  const pathname = usePathname();
+  // Callers pass primitive dependencies; serialising them gives a stable key for the effect.
+  const depsKey = JSON.stringify(deps);
+  const cacheKey = options.cacheKey
+    ? `shared|${options.cacheKey}|${depsKey}`
+    : `${pathname}|${loader.toString()}|${depsKey}`;
+  const keyRef = useRef(cacheKey);
+  const [data, setDataState] = useState<T | undefined>(() => readCache<T>(cacheKey));
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const sequence = useRef(0);
-  // Callers pass primitive dependencies; serialising them gives a stable key for the effect.
-  const depsKey = JSON.stringify(deps);
   const loaderRef = useRef(loader);
   useEffect(() => {
     loaderRef.current = loader;
+    // Dependencies change the key (another page of results, another filter).
+    keyRef.current = cacheKey;
   });
 
   const run = useCallback(async () => {
@@ -36,7 +95,10 @@ export function useResource<T>(loader: () => Promise<T>, deps: unknown[]): Resou
     setError(null);
     try {
       const result = await loaderRef.current();
-      if (ticket === sequence.current) setDataState(result);
+      if (ticket === sequence.current) {
+        setDataState(result);
+        writeCache(keyRef.current, result);
+      }
     } catch (caught) {
       if (ticket !== sequence.current) return;
       if (caught instanceof ApiError && caught.status === 401) {

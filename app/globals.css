@@ -830,7 +830,8 @@ a.side-nav-item:hover svg { transform: translateX(2px); }
   position: relative;
   min-width: 0;
   isolation: isolate;
-  animation: page-in 320ms var(--ease) both;
+  /* No entrance animation of its own: the view transition below already eases the page in, and a second fade
+     kept freshly loaded data half-transparent for another 320ms. */
 }
 .route-motion::before {
   content: "";
@@ -846,11 +847,12 @@ a.side-nav-item:hover svg { transform: translateX(2px); }
   pointer-events: none;
 }
 ::view-transition { pointer-events: none; }
-::view-transition-old(.workspace-exit) { animation: workspace-out 130ms ease-in both; }
-::view-transition-new(.workspace-enter) { animation: workspace-in 300ms 45ms var(--ease) both; }
+/* Short on purpose: data that is already on the page must not wait behind the animation. */
+::view-transition-old(.workspace-exit) { animation: workspace-out 90ms ease-in both; }
+::view-transition-new(.workspace-enter) { animation: workspace-in 160ms var(--ease) both; }
 /* Sidebar highlight glides to the new destination. `lighten` lets the light nav labels in the page
    snapshot show through the pill while it travels over them. */
-::view-transition-group(.nav-glide) { animation-duration: 340ms; animation-timing-function: var(--ease); mix-blend-mode: lighten; }
+::view-transition-group(.nav-glide) { animation-duration: 260ms; animation-timing-function: var(--ease); mix-blend-mode: lighten; }
 ::view-transition-old(.nav-glide), ::view-transition-new(.nav-glide) { animation: none; height: 100%; }
 ::view-transition-old(.nav-glide) { display: none; }
 .notice { animation: notice-in 260ms var(--ease) both; }
@@ -883,7 +885,6 @@ a.side-nav-item:hover svg { transform: translateX(2px); }
   .btn:not(:disabled):active, .icon-button:active { transform: none; }
   .btn-primary::after { display: none; }
   .btn-primary::before, .route-motion::before { display: none; }
-  .route-motion { animation: vt-fade-in 120ms ease both; }
   .mark-group button.active { animation: none; }
   .auth-card { animation-name: fade-in; }
   .btn svg, .back-button svg, .side-nav-item svg { transition: none; transform: none !important; }
