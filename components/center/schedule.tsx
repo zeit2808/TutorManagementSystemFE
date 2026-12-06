@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Ban, BookOpen, CalendarClock, CalendarPlus, CalendarRange, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, History, MapPin, MoveRight, Presentation, RefreshCcw, Undo2, UserRound, UsersRound, XCircle } from "lucide-react";
+import { ArrowLeftRight, Ban, BookOpen, CalendarClock, CalendarPlus, CalendarRange, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, History, MapPin, MoveRight, Presentation, RefreshCcw, Undo2, UserRound, UsersRound, XCircle } from "lucide-react";
 import { academicsApi, type TeachingSession } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
 import { useNow } from "@/lib/hooks/use-now";
@@ -57,6 +57,7 @@ export function ScheduleWorkspace() {
   >(null);
   const [statusChange, setStatusChange] = useState<{ kind: "cancel" | "notHeld"; session: TeachingSession } | null>(null);
   const [history, setHistory] = useState<TeachingSession | null>(null);
+  const [reassign, setReassign] = useState<TeachingSession | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [view, setViewState] = useState<ScheduleView>("list");
   const [detail, setDetail] = useState<TeachingSession | null>(null);
@@ -189,6 +190,7 @@ export function ScheduleWorkspace() {
                           now={now}
                           hasMakeup={madeUp.has(session.id)}
                           onReschedule={() => setEditor({ mode: "reschedule", session })}
+                          onReassign={() => setReassign(session)}
                           onCancel={() => setStatusChange({ kind: "cancel", session })}
                           onNotHeld={() => setStatusChange({ kind: "notHeld", session })}
                           onMakeup={() => setEditor({ mode: "makeup", session })}
@@ -267,6 +269,7 @@ export function ScheduleWorkspace() {
           hasMakeup={madeUp.has(detail.id)}
           onClose={() => setDetail(null)}
           onReschedule={() => { setDetail(null); setEditor({ mode: "reschedule", session: detail }); }}
+          onReassign={() => { setDetail(null); setReassign(detail); }}
           onCancel={() => { setDetail(null); setStatusChange({ kind: "cancel", session: detail }); }}
           onNotHeld={() => { setDetail(null); setStatusChange({ kind: "notHeld", session: detail }); }}
           onMakeup={() => { setDetail(null); setEditor({ mode: "makeup", session: detail }); }}
@@ -289,14 +292,29 @@ export function ScheduleWorkspace() {
         />
       )}
 
+      {reassign && lk && (
+        <ReassignDialog
+          session={reassign}
+          lookups={lk}
+          onClose={() => setReassign(null)}
+          onStale={() => { setReassign(null); void sessions.reload(); }}
+          onSaved={(saved) => {
+            setReassign(null);
+            setNotice(`Đã đổi sang ${lk.roomById.get(saved.roomId)?.name ?? "phòng mới"} · ${lk.teacherById.get(saved.teacherId)?.fullName ?? "giáo viên mới"} và báo cho học sinh.`);
+            void sessions.reload();
+          }}
+        />
+      )}
+
       {history && <SessionHistoryDialog centerId={centerId} session={history} onClose={() => setHistory(null)} />}
     </>
   );
 }
 
-function SessionRow({ session, lookups, canManage, centerId, now, hasMakeup, onReschedule, onCancel, onNotHeld, onMakeup, onHistory }: { session: TeachingSession; lookups: CenterLookups; canManage: boolean; centerId: string; now: number; hasMakeup: boolean; onReschedule: () => void; onCancel: () => void; onNotHeld: () => void; onMakeup: () => void; onHistory: () => void }) {
+function SessionRow({ session, lookups, canManage, centerId, now, hasMakeup, onReschedule, onReassign, onCancel, onNotHeld, onMakeup, onHistory }: { session: TeachingSession; lookups: CenterLookups; canManage: boolean; centerId: string; now: number; hasMakeup: boolean; onReschedule: () => void; onReassign: () => void; onCancel: () => void; onNotHeld: () => void; onMakeup: () => void; onHistory: () => void }) {
   const teachingClass = lookups.classById.get(session.classId);
   const started = new Date(session.startUtc).getTime() <= now;
+  const ended = new Date(session.endUtc).getTime() <= now;
   const notHeld = session.status === "NotHeld";
   const reason = notHeld ? session.notHeldReason : !session.isActive ? session.cancellationReason : session.isRescheduled ? session.rescheduleReason : null;
   return (
@@ -316,7 +334,7 @@ function SessionRow({ session, lookups, canManage, centerId, now, hasMakeup, onR
         {session.isRescheduled && session.isActive && <Badge tone="info">Đã dời</Badge>}
         {session.makeupForSessionId && <Badge tone="brand">Học bù</Badge>}
         {session.seriesId && <Badge tone="neutral">Lịch lặp</Badge>}
-        {(session.isRescheduled || !session.isActive || session.makeupForSessionId) && (
+        {(session.version > 0 || !session.isActive || session.makeupForSessionId) && (
           <button type="button" className="icon-button" onClick={onHistory} aria-label="Lịch sử thay đổi" title="Lịch sử thay đổi"><History aria-hidden="true" /></button>
         )}
       </div>
@@ -330,10 +348,12 @@ function SessionRow({ session, lookups, canManage, centerId, now, hasMakeup, onR
           {started ? (
             <>
               <ButtonLink size="sm" href={`/centers/${centerId}/attendance?session=${session.id}`} icon={<ClipboardCheck aria-hidden="true" />}>Điểm danh</ButtonLink>
+              {!ended && <Button size="sm" variant="ghost" icon={<ArrowLeftRight aria-hidden="true" />} onClick={onReassign}>Đổi phòng/GV</Button>}
               <Button size="sm" variant="ghost" icon={<Ban aria-hidden="true" />} onClick={onNotHeld}>Không diễn ra</Button>
             </>
           ) : (
             <>
+              <Button size="sm" variant="ghost" icon={<ArrowLeftRight aria-hidden="true" />} onClick={onReassign}>Đổi phòng/GV</Button>
               <Button size="sm" variant="ghost" icon={<MoveRight aria-hidden="true" />} onClick={onReschedule}>Dời lịch</Button>
               <Button size="sm" variant="ghost" icon={<XCircle aria-hidden="true" />} onClick={onCancel}>Hủy</Button>
             </>
@@ -345,7 +365,7 @@ function SessionRow({ session, lookups, canManage, centerId, now, hasMakeup, onR
 }
 
 /** Opened from a block of the week grid: everything about one session, its actions, and the way to its attendance sheet. */
-function SessionDetailDialog({ session, weekSessions, lookups, centerId, canManage, now, hasMakeup, onClose, onReschedule, onCancel, onNotHeld, onMakeup, onHistory }: {
+function SessionDetailDialog({ session, weekSessions, lookups, centerId, canManage, now, hasMakeup, onClose, onReschedule, onReassign, onCancel, onNotHeld, onMakeup, onHistory }: {
   session: TeachingSession;
   weekSessions: TeachingSession[];
   lookups: CenterLookups;
@@ -355,6 +375,7 @@ function SessionDetailDialog({ session, weekSessions, lookups, centerId, canMana
   hasMakeup: boolean;
   onClose: () => void;
   onReschedule: () => void;
+  onReassign: () => void;
   onCancel: () => void;
   onNotHeld: () => void;
   onMakeup: () => void;
@@ -370,7 +391,7 @@ function SessionDetailDialog({ session, weekSessions, lookups, centerId, canMana
   const started = startMs <= now;
   const notHeld = session.status === "NotHeld";
   const makeupOf = session.makeupForSessionId ? weekSessions.find((item) => item.id === session.makeupForSessionId) : undefined;
-  const hasHistory = session.isRescheduled || !session.isActive || Boolean(session.makeupForSessionId);
+  const hasHistory = session.version > 0 || !session.isActive || Boolean(session.makeupForSessionId);
   const attendanceHref = `/centers/${centerId}/attendance?session=${session.id}`;
 
   const state = notHeld
@@ -393,6 +414,7 @@ function SessionDetailDialog({ session, weekSessions, lookups, centerId, canMana
       footer={
         <>
           {hasHistory && <Button variant="ghost" icon={<History aria-hidden="true" />} onClick={onHistory}>Lịch sử</Button>}
+          {canManage && session.isActive && endMs > now && <Button variant="ghost" icon={<ArrowLeftRight aria-hidden="true" />} onClick={onReassign}>Đổi phòng/GV</Button>}
           {canManage && session.isActive && (started
             ? <Button variant="ghost" icon={<Ban aria-hidden="true" />} onClick={onNotHeld}>Không diễn ra</Button>
             : <>
@@ -442,6 +464,65 @@ function SessionDetailDialog({ session, weekSessions, lookups, centerId, canMana
       {session.isActive && !started && (
         <p className="cell-note">Buổi chưa bắt đầu — có thể điểm danh từ {formatDateTime(session.startUtc)}.</p>
       )}
+    </Dialog>
+  );
+}
+
+/**
+ * Same time, another room or teacher: a teacher who cannot come, a room under maintenance. Works until the session
+ * ends; after attendance is taken only the room may change (the sheet records who actually taught).
+ */
+function ReassignDialog({ session, lookups, onClose, onSaved, onStale }: { session: TeachingSession; lookups: CenterLookups; onClose: () => void; onSaved: (saved: TeachingSession) => void; onStale: () => void }) {
+  const { centerId } = useCenter();
+  const [teacherId, setTeacherId] = useState(session.teacherId);
+  const [roomId, setRoomId] = useState(session.roomId);
+  const [reason, setReason] = useState("");
+  const [touched, setTouched] = useState(false);
+  const action = useAction();
+  // The current teacher and room stay in the lists even if archived since, so the form opens on what is set.
+  const teachers = lookups.teachers.filter((item) => item.isActive || item.id === session.teacherId);
+  const rooms = lookups.rooms.filter((item) => item.isActive || item.id === session.roomId);
+  const unchanged = teacherId === session.teacherId && roomId === session.roomId;
+  const reasonError = !reason.trim() || reason.trim().length > 500 ? "Nhập lý do (1–500 ký tự)." : null;
+  const className = session.className ?? lookups.classById.get(session.classId)?.name ?? "Buổi học";
+
+  async function save() {
+    setTouched(true);
+    if (unchanged || reasonError) return;
+    const saved = await action.run(() => academicsApi.reassignSession(centerId, session.id, { teacherId, roomId, expectedVersion: session.version, reason: reason.trim() }));
+    if (saved) onSaved(saved);
+  }
+
+  return (
+    <Dialog
+      open
+      title="Đổi phòng hoặc giáo viên"
+      description={`${className} · ${formatWeekday(session.startUtc)} ${formatDayMonth(session.startUtc)} ${formatTimeRange(session.startUtc, session.endUtc)}. Giờ học giữ nguyên; học sinh được báo kèm lý do.`}
+      onClose={onClose}
+      onSubmit={save}
+      footer={<><Button onClick={onClose} disabled={action.pending}>Đóng</Button><Button type="submit" variant="primary" pending={action.pending} status={action.status} disabled={unchanged}>Lưu thay đổi</Button></>}
+    >
+      <div className="form-grid">
+        <Field label="Giáo viên" required hint={teacherId === session.teacherId ? "Giáo viên hiện tại." : "Giáo viên dạy thay."}>
+          {(id, describedBy) => (
+            <select id={id} aria-describedby={describedBy} value={teacherId} onChange={(event) => setTeacherId(event.target.value)}>
+              {teachers.map((item) => <option key={item.id} value={item.id}>{item.fullName}{item.id === session.teacherId ? " (hiện tại)" : ""}</option>)}
+            </select>
+          )}
+        </Field>
+        <Field label="Phòng" required hint={roomId === session.roomId ? "Phòng hiện tại." : "Phòng chuyển sang."}>
+          {(id, describedBy) => (
+            <select id={id} aria-describedby={describedBy} value={roomId} onChange={(event) => setRoomId(event.target.value)}>
+              {rooms.map((item) => <option key={item.id} value={item.id}>{item.name}{item.id === session.roomId ? " (hiện tại)" : ""}</option>)}
+            </select>
+          )}
+        </Field>
+        <Field label="Lý do" required error={touched ? reasonError : null} className="span-2">
+          {(id, describedBy) => <textarea id={id} aria-describedby={describedBy} rows={2} maxLength={500} value={reason} placeholder="Ví dụ: thầy A ốm, cô B dạy thay · phòng 101 đang bảo trì" onChange={(event) => setReason(event.target.value)} />}
+        </Field>
+      </div>
+      {touched && unchanged && <Notice tone="warning">Chọn phòng hoặc giáo viên khác với hiện tại.</Notice>}
+      <ErrorNotice error={action.error} onReload={onStale} />
     </Dialog>
   );
 }

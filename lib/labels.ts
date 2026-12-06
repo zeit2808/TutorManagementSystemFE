@@ -85,6 +85,7 @@ export const MANAGEMENT_ROLES = new Set(["CenterOwner", "CenterAdmin"]);
 export const changeKindLabels: Record<string, string> = {
   SessionAdded: "Thêm buổi",
   SessionRescheduled: "Dời buổi",
+  SessionReassigned: "Đổi phòng/giáo viên",
   SessionCancelled: "Hủy buổi",
   SessionNotHeld: "Không diễn ra",
   MakeupScheduled: "Xếp buổi bù",

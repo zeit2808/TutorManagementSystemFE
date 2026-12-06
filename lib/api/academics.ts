@@ -294,6 +294,13 @@ export const academicsApi = {
       body: input,
     });
   },
+  /** Same time, another room or teacher; allowed until the session ends. The reason is shown to students. */
+  reassignSession(centerId: Guid, sessionId: Guid, input: { teacherId: Guid; roomId: Guid; expectedVersion: number; reason: string }) {
+    return apiRequest<TeachingSession>(`/centers/${centerId}/sessions/${sessionId}/reassign`, {
+      method: "POST",
+      body: input,
+    });
+  },
   /** D7: a future session, with a required reason. */
   cancelSession(centerId: Guid, sessionId: Guid, expectedVersion: number, reason: string) {
     return apiRequest<TeachingSession>(`/centers/${centerId}/sessions/${sessionId}/cancel`, {
