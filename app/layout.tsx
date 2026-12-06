@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ViewTransitionGuard } from "@/components/ui/view-transition-guard";
 import { ThemeWatcher } from "@/lib/theme";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme-script";
 import "./globals.css";
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body suppressHydrationWarning>
         <ThemeWatcher />
+        <ViewTransitionGuard />
         {children}
       </body>
     </html>
