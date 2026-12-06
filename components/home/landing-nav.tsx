@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { mayHaveSession } from "@/lib/api";
 import { ensureSession } from "@/lib/auth/session";
+import { BrandHomeLink } from "./brand-home-link";
 
 /** Quietly restores an existing session so returning users go straight to work. Skipped for a browser that never signed in. */
 function useHasSession() {
@@ -32,7 +33,7 @@ export function LandingNav() {
 
   return (
     <header className={`landing-nav${scrolled ? " is-scrolled" : ""}`}>
-      <Link className="brand" href="/"><span className="brand-mark"><BookOpen aria-hidden="true" /></span><strong>Quản Lý Dạy Thêm</strong></Link>
+      <BrandHomeLink />
       <nav aria-label="Trang chủ">
         <a href="#quy-trinh">Quy trình</a>
         <a href="#vai-tro">Vai trò</a>

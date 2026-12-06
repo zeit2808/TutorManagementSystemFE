@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, Building2, CalendarCheck2, ClipboardCheck, GraduationCap, History, MailPlus, ShieldCheck, UserCog, UsersRound } from "lucide-react";
+import { ArrowRight, Building2, CalendarCheck2, ClipboardCheck, GraduationCap, History, MailPlus, ShieldCheck, UserCog, UsersRound } from "lucide-react";
+import { BrandHomeLink } from "./brand-home-link";
 import { HeroScene } from "./hero-scene";
 import { HeroStage } from "./hero-stage";
 import { HeroActions, LandingNav } from "./landing-nav";
@@ -112,7 +113,7 @@ export function Landing() {
       </section>
 
       <footer className="landing-footer">
-        <span className="brand"><span className="brand-mark"><BookOpen aria-hidden="true" /></span><strong>Quản Lý Dạy Thêm</strong></span>
+        <BrandHomeLink />
         <nav aria-label="Liên kết cuối trang">
           <Link href="/login">Đăng nhập</Link>
           <Link href="/forgot-password">Quên mật khẩu</Link>
