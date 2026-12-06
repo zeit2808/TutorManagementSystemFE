@@ -1552,12 +1552,33 @@ a.side-nav-item:hover svg { transform: translateX(2px); }
 .week-grid-day.is-today { background-color: color-mix(in srgb, var(--brand-soft) 35%, transparent); }
 .week-grid-now { position: absolute; right: 0; left: 0; z-index: 4; height: 2px; background: var(--danger); pointer-events: none; }
 .week-grid-now::before { position: absolute; top: -3px; left: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); content: ""; }
-.week-grid-block { position: absolute; z-index: 1; display: grid; align-content: start; gap: 1px; overflow: hidden; padding: 3px 6px 3px 8px; border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); border-left: 3px solid var(--brand); border-radius: var(--radius-xs); background: var(--brand-soft); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: box-shadow .15s var(--ease), opacity .15s var(--ease); }
+.week-grid-block { position: absolute; z-index: 1; display: grid; align-content: start; gap: 1px; overflow: hidden; padding: 3px 4px 3px 6px; border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent); border-left: 3px solid var(--brand); border-radius: var(--radius-xs); background: var(--brand-soft); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: box-shadow .15s var(--ease), opacity .15s var(--ease); container-type: inline-size; }
 .week-grid-block:hover { box-shadow: var(--shadow-pop); z-index: 2; }
 .week-grid-block:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; z-index: 2; }
-.week-grid-block strong { overflow: hidden; font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; text-overflow: ellipsis; }
-.week-grid-title { overflow: hidden; font-size: var(--text-xs); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.week-grid-meta { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+/* Text wraps by whole words and is cut by whole lines (max-height), never with "…" in the middle of a word. */
+.week-grid-time { overflow: hidden; font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.week-grid-title { overflow: hidden; max-height: 30px; font-size: var(--text-xs); font-weight: 600; line-height: 15px; overflow-wrap: break-word; }
+.week-grid-meta { overflow: hidden; max-height: 14px; color: var(--muted); font-size: 11px; line-height: 14px; overflow-wrap: break-word; }
+.week-grid-narrow { display: none; }
+/* Several sessions at once: start time, class name over two lines, room code. Full details stay in the tooltip. */
+@container (max-width: 96px) {
+  .week-grid-wide { display: none; }
+  .week-grid-narrow { display: block; }
+  .week-grid-time .week-grid-narrow { display: inline; }
+  .week-grid-title { max-height: 30px; font-size: 11px; line-height: 15px; }
+}
+/* Very narrow (four or more at once): smaller type, the name over three lines, no room code. */
+@container (max-width: 52px) {
+  .week-grid-time, .week-grid-title { font-size: 10px; line-height: 13px; }
+  .week-grid-title { max-height: 39px; font-weight: 600; }
+  .week-grid-meta.week-grid-narrow { display: none; }
+}
+/* Too narrow for words: only the start time, hour over minutes; the tooltip and a tap give the rest. */
+.week-grid-stack { display: none; }
+@container (max-width: 30px) {
+  .week-grid-title, .week-grid-time .week-grid-narrow { display: none; }
+  .week-grid-time .week-grid-stack { display: grid; justify-items: start; }
+}
 .week-grid-block.is-movable { cursor: grab; }
 .week-grid-block.is-movable:active { cursor: grabbing; }
 .week-grid-grip { position: absolute; top: 3px; right: 2px; width: 12px; height: 12px; color: var(--muted); opacity: 0; }
