@@ -155,6 +155,8 @@ export const errorMessages: Record<string, string> = {
   schedule_series_stopped: "Phần lịch này đã được dừng trước đó.",
   session_already_started: "Buổi học đã bắt đầu nên không thể thay đổi.",
   attendance_exists: "Buổi học đã có phiếu điểm danh nên không thể dời, hủy hay ghi nhận không diễn ra.",
+  attendance_exists_teacher: "Buổi học đã điểm danh nên không đổi giáo viên ở đây được: chọn \"giáo viên thực tế\" trong phiếu điểm danh.",
+  session_already_ended: "Buổi học đã kết thúc nên không đổi phòng hay giáo viên được nữa.",
   invalid_attendance: "Dữ liệu điểm danh chưa hợp lệ.",
   invalid_attendance_roster: "Danh sách điểm danh phải là học sinh đang học khi buổi học bắt đầu.",
   attendance_session_cancelled: "Buổi học đã hủy nên không điểm danh được.",

@@ -662,6 +662,7 @@ export interface SessionImpact {
 export type ScheduleChangeKind =
   | "SessionAdded"
   | "SessionRescheduled"
+  | "SessionReassigned"
   | "SessionCancelled"
   | "SessionNotHeld"
   | "MakeupScheduled"
