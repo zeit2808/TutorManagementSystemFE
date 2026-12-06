@@ -5,7 +5,7 @@ import { ArrowRight, GripVertical } from "lucide-react";
 import { academicsApi, type SessionImpact, type TeachingSession } from "@/lib/api";
 import { useAction } from "@/lib/hooks/use-resource";
 import type { CenterLookups } from "@/lib/hooks/use-lookups";
-import { addDays, formatDayMonth, formatSlot, formatTimeRange, formatWeekday, isSameLocalDay } from "@/lib/format";
+import { addDays, formatDayMonth, formatSlot, formatTime, formatTimeRange, formatWeekday, isSameLocalDay } from "@/lib/format";
 import { Button, Dialog, ErrorNotice, Field } from "@/components/ui/primitives";
 import { hasImpactClash, ImpactSummary } from "./session-impact";
 
@@ -312,6 +312,8 @@ function SessionBlock({ item, lookups, movable, dragging, onOpen, onDragStart, o
   const className = session.className ?? lookups.classById.get(session.classId)?.name ?? "Lớp";
   const teacher = session.teacherName ?? lookups.teacherById.get(session.teacherId)?.fullName;
   const room = session.roomName ?? lookups.roomById.get(session.roomId)?.name;
+  // A narrow block (several sessions at once) shows the room's short code; the full name stays in the tooltip.
+  const roomCode = lookups.roomById.get(session.roomId)?.code ?? room;
   const width = 100 / item.lanes;
   return (
     <button
@@ -326,9 +328,15 @@ function SessionBlock({ item, lookups, movable, dragging, onOpen, onDragStart, o
       aria-label={`${className}, ${formatWeekday(session.startUtc)} ${formatTimeRange(session.startUtc, session.endUtc)}${notHeld ? ", không diễn ra" : !session.isActive ? ", đã hủy" : ""}`}
     >
       {movable && <GripVertical className="week-grid-grip" aria-hidden="true" />}
-      <strong>{formatTimeRange(session.startUtc, session.endUtc)}</strong>
+      <strong className="week-grid-time">
+        <span className="week-grid-wide">{formatTimeRange(session.startUtc, session.endUtc)}</span>
+        <span className="week-grid-narrow">{formatTime(session.startUtc)}</span>
+        <span className="week-grid-stack">{formatTime(session.startUtc).split(":").map((part, index) => <span key={index}>{part}</span>)}</span>
+      </strong>
       <span className="week-grid-title">{className}</span>
-      <span className="week-grid-meta">{[room, teacher].filter(Boolean).join(" · ")}</span>
+      {room && <span className="week-grid-meta week-grid-wide">{room}</span>}
+      {teacher && <span className="week-grid-meta week-grid-wide">{teacher}</span>}
+      {roomCode && <span className="week-grid-meta week-grid-narrow">{roomCode}</span>}
     </button>
   );
 }
