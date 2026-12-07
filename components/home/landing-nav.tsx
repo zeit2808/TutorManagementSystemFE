@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Building2 } from "lucide-react";
 import { mayHaveSession } from "@/lib/api";
 import { ensureSession } from "@/lib/auth/session";
 import { BrandHomeLink } from "./brand-home-link";
@@ -39,11 +39,18 @@ export function LandingNav() {
         <a href="#vai-tro">Vai trò</a>
         <a href="#nguyen-tac">Nguyên tắc</a>
       </nav>
-      {signedIn ? (
-        <Link className="btn btn-primary" href="/select-center">Vào nơi làm việc <ArrowRight aria-hidden="true" /></Link>
-      ) : (
-        <Link className="btn btn-light" href="/login">Đăng nhập</Link>
-      )}
+      <div className="landing-nav-actions">
+        <Link className="btn btn-outline-light landing-nav-apply" href="/apply">
+          <Building2 aria-hidden="true" />
+          <span className="landing-nav-long">Đăng ký trung tâm</span>
+          <span className="landing-nav-short">Đăng ký</span>
+        </Link>
+        {signedIn ? (
+          <Link className="btn btn-primary" href="/select-center">Vào nơi làm việc <ArrowRight aria-hidden="true" /></Link>
+        ) : (
+          <Link className="btn btn-light" href="/login">Đăng nhập</Link>
+        )}
+      </div>
     </header>
   );
 }
@@ -57,6 +64,7 @@ export function HeroActions() {
       ) : (
         <Link className="btn btn-primary btn-lg" href="/login">Đăng nhập <ArrowRight aria-hidden="true" /></Link>
       )}
+      <Link className="btn btn-outline-light btn-lg" href="/apply"><Building2 aria-hidden="true" /> Đăng ký trung tâm mới</Link>
       <Link className="btn btn-outline-light btn-lg" href="/accept-invitation">Tôi có lời mời mở trung tâm</Link>
     </div>
   );

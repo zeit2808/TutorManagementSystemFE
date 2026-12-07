@@ -41,7 +41,7 @@ export function Landing() {
           </h1>
           <p>Một hệ thống cho cả nền tảng, chủ trung tâm, giáo viên và học sinh — mỗi người đúng phần việc, đúng trung tâm, không trùng lịch, không mất dấu.</p>
           <HeroActions />
-          <p className="hero-note">Chủ trung tâm? <Link href="/apply">Đăng ký sử dụng</Link>. Học sinh? <Link href="/login">Đăng nhập bằng Google</Link> rồi mở đường dẫn đăng ký trung tâm gửi cho bạn.</p>
+          <p className="hero-note">Chủ trung tâm mới gửi đơn đăng ký, được duyệt thì nhận lời mời qua email. Học sinh? <Link href="/login">Đăng nhập bằng Google</Link> rồi mở đường dẫn đăng ký trung tâm gửi cho bạn.</p>
         </div>
         <div className="hero-stage-wrap">
           <HeroStage />
