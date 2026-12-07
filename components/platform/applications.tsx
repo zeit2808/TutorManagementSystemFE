@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, ClipboardList, Inbox, RefreshCcw, Search, X } from "lucide-react";
+import { ArrowRight, Check, ClipboardList, Inbox, Phone, RefreshCcw, Search, X } from "lucide-react";
 import { ApiError, organizationsApi, type ApproveCenterApplicationResult, type CenterApplication, type CenterApplicationStatus } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
 import { formatDateTime } from "@/lib/format";
@@ -121,35 +121,37 @@ export function PlatformApplicationDetail({ applicationId }: { applicationId: st
       {notice}
       {!notFound && <ErrorNotice error={resource.error} onReload={() => void resource.reload()} />}
       {notFound && <Notice tone="danger">Không tìm thấy đơn này.</Notice>}
-      {application?.status === "EmailPending" && <Notice tone="neutral">Người gửi chưa xác nhận email. Đơn tự hết hạn lúc {formatDateTime(application.expiresAtUtc)} nếu không xác nhận.</Notice>}
 
-      <div className="detail-grid">
-        <Panel title="Thông tin trong đơn">
-          {application ? (
+      <div className="detail-grid detail-grid-wide">
+        <div className="stack">
+          <Panel title="Trung tâm">
+            {application ? (
+              <div className="panel-body">
+                <KeyValue items={[
+                  { label: "Tên trung tâm", value: application.centerName },
+                  { label: "Tỉnh/thành", value: application.province },
+                  { label: "Quy mô", value: scaleLabel(application.scale) },
+                  { label: "Nhu cầu", value: application.note ? <span className="pre-line">{application.note}</span> : <span className="col-muted">Không ghi</span> },
+                ]} />
+              </div>
+            ) : notFound ? <EmptyState icon={<ClipboardList aria-hidden="true" />} title="Không có dữ liệu" /> : <SkeletonRows rows={4} columns={2} />}
+          </Panel>
+          {application && (
+            <Panel title="Người liên hệ">
+              <div className="panel-body">
+                <KeyValue items={[
+                  { label: "Họ tên", value: application.contactName },
+                  { label: "Email", value: <a href={`mailto:${application.email}`}>{application.email}</a> },
+                  { label: "Số điện thoại", value: <a href={`tel:${application.phone}`}>{application.phone}</a> },
+                ]} />
+              </div>
+            </Panel>
+          )}
+        </div>
+        {application && (
+          <Panel title="Tiến trình xử lý">
             <div className="panel-body">
-              <KeyValue items={[
-                { label: "Tên trung tâm", value: application.centerName },
-                { label: "Tỉnh/thành", value: application.province },
-                { label: "Quy mô", value: scaleLabel(application.scale) },
-                { label: "Người liên hệ", value: application.contactName },
-                { label: "Email", value: <a href={`mailto:${application.email}`}>{application.email}</a> },
-                { label: "Số điện thoại", value: <a href={`tel:${application.phone}`}>{application.phone}</a> },
-                { label: "Nhu cầu", value: application.note || "—" },
-                { label: "Gửi lúc", value: formatDateTime(application.createdAtUtc) },
-                { label: "Xác nhận email", value: application.emailConfirmedAtUtc ? formatDateTime(application.emailConfirmedAtUtc) : "Chưa" },
-              ]} />
-            </div>
-          ) : notFound ? <EmptyState icon={<ClipboardList aria-hidden="true" />} title="Không có dữ liệu" /> : <SkeletonRows rows={6} columns={2} />}
-        </Panel>
-        {application && application.reviewedAtUtc && (
-          <Panel title="Kết quả duyệt">
-            <div className="panel-body">
-              <KeyValue items={[
-                { label: "Người duyệt", value: application.reviewedByName ?? "—" },
-                { label: "Lúc", value: formatDateTime(application.reviewedAtUtc) },
-                ...(application.reviewNote ? [{ label: "Lý do từ chối", value: application.reviewNote }] : []),
-                ...(application.centerId ? [{ label: "Trung tâm", value: <Link className="row-link" href={`/platform/centers/${application.centerId}`}>Mở hồ sơ trung tâm</Link> }] : []),
-              ]} />
+              <ApplicationProgress application={application} />
             </div>
           </Panel>
         )}
@@ -193,6 +195,45 @@ export function PlatformApplicationDetail({ applicationId }: { applicationId: st
         />
       )}
     </>
+  );
+}
+
+type StepState = "done" | "current" | "failed" | "todo";
+
+/** Where the application stands: sent, email confirmed, reviewed, center opened. */
+function ApplicationProgress({ application: a }: { application: CenterApplication }) {
+  const confirmed = Boolean(a.emailConfirmedAtUtc);
+  const reviewer = a.reviewedByName ? ` · ${a.reviewedByName}` : "";
+  const steps: Array<{ title: string; state: StepState; detail?: ReactNode }> = [
+    { title: "Gửi đơn", state: "done", detail: formatDateTime(a.createdAtUtc) },
+    confirmed
+      ? { title: "Xác nhận email", state: "done", detail: formatDateTime(a.emailConfirmedAtUtc!) }
+      : a.status === "Expired"
+        ? { title: "Xác nhận email", state: "failed", detail: `Hết hạn lúc ${formatDateTime(a.expiresAtUtc)}, người gửi không xác nhận.` }
+        : { title: "Xác nhận email", state: "current", detail: `Chờ người gửi bấm link, hạn tới ${formatDateTime(a.expiresAtUtc)}.` },
+    a.status === "Approved"
+      ? { title: "Kiểm tra & duyệt", state: "done", detail: `${a.reviewedAtUtc ? formatDateTime(a.reviewedAtUtc) : ""}${reviewer}` }
+      : a.status === "Rejected"
+        ? { title: "Từ chối", state: "failed", detail: <>{a.reviewedAtUtc && formatDateTime(a.reviewedAtUtc)}{reviewer}{a.reviewNote && <span className="progress-note">Lý do: {a.reviewNote}</span>}</> }
+        : a.status === "Submitted"
+          ? { title: "Kiểm tra & duyệt", state: "current", detail: <>Gọi <a href={`tel:${a.phone}`}><Phone aria-hidden="true" />{a.phone}</a> để kiểm tra giấy tờ, rồi duyệt hoặc từ chối.</> }
+          : { title: "Kiểm tra & duyệt", state: "todo" },
+    a.centerId
+      ? { title: "Mở trung tâm", state: "done", detail: <>Đã gửi lời mời chủ trung tâm. <Link className="row-link" href={`/platform/centers/${a.centerId}`}>Mở hồ sơ trung tâm</Link></> }
+      : { title: "Mở trung tâm", state: "todo", detail: a.status === "Submitted" ? "Duyệt xong, hệ thống tạo trung tâm và gửi lời mời qua email." : undefined },
+  ];
+  return (
+    <ol className="progress-steps">
+      {steps.map((step) => (
+        <li key={step.title} className={`is-${step.state}`} aria-current={step.state === "current" ? "step" : undefined}>
+          <span className="progress-dot" aria-hidden="true">{step.state === "done" ? <Check /> : step.state === "failed" ? <X /> : null}</span>
+          <div>
+            <strong>{step.title}</strong>
+            {step.detail && <p>{step.detail}</p>}
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 

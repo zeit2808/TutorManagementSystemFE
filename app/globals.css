@@ -1439,6 +1439,24 @@ a.side-nav-item:hover svg { transform: translateX(2px); }
 .history-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .history-list li { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--text-sm); }
 .history-list .cell-note { max-width: none; }
+.pre-line { white-space: pre-line; }
+/* Vertical progress: a dot per step on a rail, done steps filled, the current one ringed. */
+.progress-steps { display: grid; margin: 0; padding: 0; list-style: none; }
+.progress-steps li { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding-bottom: 18px; }
+.progress-steps li:last-child { padding-bottom: 0; }
+.progress-steps li:not(:last-child)::before { content: ""; position: absolute; top: 26px; bottom: 2px; left: 11px; width: 2px; border-radius: 1px; background: var(--line); }
+.progress-steps li.is-done:not(:last-child)::before { background: var(--success); opacity: 0.45; }
+.progress-dot { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid var(--line); border-radius: 50%; background: var(--surface); }
+.progress-dot svg { width: 13px; height: 13px; stroke-width: 3; }
+.is-done .progress-dot { border-color: var(--success); background: var(--success); color: var(--surface); }
+.is-failed .progress-dot { border-color: var(--danger); background: var(--danger); color: var(--surface); }
+.is-current .progress-dot { border-color: var(--brand); box-shadow: 0 0 0 4px var(--brand-soft); }
+.progress-steps strong { display: block; padding-top: 2px; font-size: var(--text-sm); }
+.is-todo strong { color: var(--muted); font-weight: 500; }
+.progress-steps p { margin: 2px 0 0; color: var(--muted); font-size: var(--text-sm); }
+.progress-steps p a { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.progress-steps p a svg { width: 13px; height: 13px; }
+.progress-note { display: block; margin-top: 4px; color: var(--text); }
 
 .student-bar nav a[aria-current="page"] { background: var(--brand-soft); color: var(--brand-ink); font-weight: 600; }
 
