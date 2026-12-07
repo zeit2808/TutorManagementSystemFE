@@ -5,7 +5,7 @@ import Link from "next/link";
 import { NavLink } from "@/components/ui/nav-link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, BookOpen, Building2, Check, ClipboardList, Coins, FileClock, Inbox, LoaderCircle, Mail, MailPlus, Pause, Pencil, Play, Plus, RefreshCcw, Search, Send, ShieldAlert, X } from "lucide-react";
-import { ApiError, authApi, identityApi, organizationsApi, type Center, type CenterChangeRequest, type CenterInvitation, type ChangeQueueStatus, type MemberInvitation } from "@/lib/api";
+import { ApiError, authApi, identityApi, organizationsApi, type Center, type CenterChangeRequest, type ChangeQueueStatus, type MemberInvitation } from "@/lib/api";
 import { useSessionUser } from "@/lib/auth/session";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
 import { useNow } from "@/lib/hooks/use-now";
@@ -442,10 +442,13 @@ export function PlatformCenterDetail({ centerId }: { centerId: string }) {
       {inviting && center && (
         <InviteOwnerDialog
           center={center}
+          pending={invitations.data ?? []}
           onClose={() => setInviting(false)}
-          onInvited={(invitation) => {
+          onInvited={(invitation, resent) => {
             setInviting(false);
-            setNotice(<>Đã xếp hàng gửi lời mời tới <strong>{invitation.email}</strong>. Lời mời hết hạn lúc {formatDateTime(invitation.expiresAtUtc)}; mã chỉ có trong email.</>);
+            setNotice(resent
+              ? <>Đã gửi lại lời mời tới <strong>{invitation.email}</strong>; đường dẫn cũ hết hiệu lực. Lời mời mới hết hạn lúc {formatDateTime(invitation.expiresAtUtc)}.</>
+              : <>Đã xếp hàng gửi lời mời tới <strong>{invitation.email}</strong>. Lời mời hết hạn lúc {formatDateTime(invitation.expiresAtUtc)}; mã chỉ có trong email.</>);
             void invitations.reload();
           }}
         />
@@ -454,23 +457,40 @@ export function PlatformCenterDetail({ centerId }: { centerId: string }) {
   );
 }
 
-function InviteOwnerDialog({ center, onClose, onInvited }: { center: Center; onClose: () => void; onInvited: (invitation: CenterInvitation) => void }) {
-  const [email, setEmail] = useState("");
+/**
+ * An email can hold one live invitation per center. When the typed email already has one
+ * (the approval step sends it automatically), the dialog offers to send that one again
+ * instead of failing with "đã có lời mời còn hiệu lực".
+ */
+function InviteOwnerDialog({ center, pending, onClose, onInvited }: { center: Center; pending: MemberInvitation[]; onClose: () => void; onInvited: (invitation: { email: string; expiresAtUtc: string }, resent: boolean) => void }) {
+  const [email, setEmail] = useState(() => pending.find((item) => item.role === "CenterOwner")?.email ?? "");
   const [touched, setTouched] = useState(false);
   const action = useAction();
+  const now = useNow();
   const error = validateEmail(email);
+  const existing = pending.find((item) => item.role === "CenterOwner" && item.email.toLowerCase() === email.trim().toLowerCase() && new Date(item.expiresAtUtc).getTime() > now);
   async function submit() {
     setTouched(true);
     if (error) return;
+    if (existing) {
+      const resent = await action.run(() => identityApi.platformResendInvitation(center.id, existing.id));
+      if (resent) onInvited(resent, true);
+      return;
+    }
     const invitation = await action.run(() => authApi.inviteCenterOwner(center.id, email.trim()));
-    if (invitation) onInvited(invitation);
+    if (invitation) onInvited(invitation, false);
   }
   return (
     <Dialog open size="sm" title={`Mời chủ trung tâm ${center.displayName}`} description="Lời mời gửi qua email, hiệu lực 48 giờ, dùng một lần. Email chưa được dùng cho tài khoản nào." onClose={onClose} onSubmit={submit}
-      footer={<><Button onClick={onClose} disabled={action.pending}>Hủy</Button><Button type="submit" variant="primary" pending={action.pending} status={action.status}>Gửi lời mời</Button></>}>
+      footer={<><Button onClick={onClose} disabled={action.pending}>Hủy</Button><Button type="submit" variant="primary" pending={action.pending} status={action.status}>{existing ? "Gửi lại lời mời" : "Gửi lời mời"}</Button></>}>
       <Field label="Email người nhận" required error={touched ? error : null}>
         {(id) => <input id={id} type="email" autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} />}
       </Field>
+      {existing && (
+        <Notice tone="neutral">
+          Email này đã có lời mời gửi lúc {formatDateTime(existing.createdAtUtc)}, còn hạn tới {formatDateTime(existing.expiresAtUtc)}. Gửi lại sẽ tạo đường dẫn mới, đường dẫn cũ hết hiệu lực. Nhắc người nhận xem cả thư mục Spam/Quảng cáo.
+        </Notice>
+      )}
       <ErrorNotice error={action.error} />
     </Dialog>
   );
