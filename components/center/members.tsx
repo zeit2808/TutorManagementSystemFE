@@ -3,6 +3,7 @@
 import { useId, useRef, useState } from "react";
 import { AtSign, Clock3, MailPlus, RefreshCcw, Send, ShieldOff, ShieldCheck, UsersRound, X } from "lucide-react";
 import { identityApi, type AssignableMemberRole, type CenterMember, type MemberInvitation } from "@/lib/api";
+import { useNow } from "@/lib/hooks/use-now";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
 import { useSessionUser } from "@/lib/auth/session";
 import { formatDateTime } from "@/lib/format";
@@ -35,6 +36,10 @@ function Members() {
   const [toggling, setToggling] = useState<CenterMember | null>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
   const roleChange = useAction();
+  const now = useNow();
+  const isExpired = (item: MemberInvitation) => new Date(item.expiresAtUtc).getTime() <= now;
+  const expiredCount = (invitations.data ?? []).filter(isExpired).length;
+  const pendingCount = (invitations.data?.length ?? 0) - expiredCount;
 
   function replaceMember(next: CenterMember) {
     members.setData((current) => (current ?? []).map((item) => (item.membershipId === next.membershipId ? next : item)));
@@ -62,7 +67,12 @@ function Members() {
         description={isOwner
           ? "Gửi tới email người đó dùng để đăng nhập. Email đã có tài khoản (kể cả Google) chỉ cần đăng nhập rồi chấp nhận."
           : "Chỉ chủ trung tâm gửi, gửi lại hoặc thu hồi lời mời."}
-        actions={invitations.data && invitations.data.length > 0 ? <Badge tone="brand">{invitations.data.length} đang chờ</Badge> : undefined}
+        actions={pendingCount > 0 || expiredCount > 0 ? (
+          <>
+            {pendingCount > 0 && <Badge tone="brand">{pendingCount} đang chờ</Badge>}
+            {expiredCount > 0 && <Badge tone="warning">{expiredCount} hết hạn</Badge>}
+          </>
+        ) : undefined}
         flush
       >
         {isOwner && <InviteComposer onInvited={(invitation) => {
@@ -79,11 +89,14 @@ function Members() {
           <p className="invite-empty"><Clock3 aria-hidden="true" />Không có lời mời nào đang chờ. Lời mời hết hạn sau 48 giờ nếu chưa được chấp nhận.</p>
         ) : (
           <div className="table-wrap">
+            {expiredCount > 0 && (
+              <p className="invite-empty"><Clock3 aria-hidden="true" />Lời mời hết hạn vẫn ở đây để gửi lại (đường dẫn mới, thêm 48 giờ) hoặc thu hồi. Mời lại cùng email cũng gửi lại chính lời mời đó. Sau 7 ngày, lời mời hết hạn hoặc đã thu hồi được tự xoá.</p>
+            )}
             <table className="table">
               <thead><tr><th>Đang chờ chấp nhận</th><th>Vai trò</th><th>Tài khoản</th><th>Hết hạn</th>{isOwner && <th className="col-actions"><span className="sr-only">Thao tác</span></th>}</tr></thead>
               <tbody>
                 {invitations.data.map((item) => (
-                  <InvitationRow key={item.id} item={item} fresh={item.id === freshId} canRevoke={isOwner} onRevoked={() => {
+                  <InvitationRow key={item.id} item={item} expired={isExpired(item)} fresh={item.id === freshId} canRevoke={isOwner} onRevoked={() => {
                     invitations.setData((current) => (current ?? []).filter((row) => row.id !== item.id));
                     setNotice(`Đã thu hồi lời mời gửi ${item.email}.`);
                   }} onResent={(next) => {
@@ -223,7 +236,7 @@ function InviteComposer({ onInvited }: { onInvited: (invitation: MemberInvitatio
   );
 }
 
-function InvitationRow({ item, fresh, canRevoke, onRevoked, onResent }: { item: MemberInvitation; fresh: boolean; canRevoke: boolean; onRevoked: () => void; onResent: (next: MemberInvitation) => void }) {
+function InvitationRow({ item, expired, fresh, canRevoke, onRevoked, onResent }: { item: MemberInvitation; expired: boolean; fresh: boolean; canRevoke: boolean; onRevoked: () => void; onResent: (next: MemberInvitation) => void }) {
   const { centerId } = useCenter();
   const resend = useAction();
   const revoke = useAction();
@@ -233,7 +246,7 @@ function InvitationRow({ item, fresh, canRevoke, onRevoked, onResent }: { item: 
       <td><strong>{item.email}</strong>{resend.error || revoke.error ? <p className="field-error">Không thực hiện được, hãy làm mới.</p> : null}</td>
       <td><Badge>{roleLabel(item.role)}</Badge></td>
       <td className="col-muted">{item.accountExists ? "Đã có — đăng nhập rồi chấp nhận" : "Chưa có — tạo khi nhận lời mời"}</td>
-      <td className="col-muted">{formatDateTime(item.expiresAtUtc)}</td>
+      <td className="col-muted">{expired ? <Badge tone="warning">Đã hết hạn</Badge> : formatDateTime(item.expiresAtUtc)}</td>
       {canRevoke && (
         <td className="col-actions">
           <Button size="sm" variant="ghost" icon={<Send aria-hidden="true" />} status={resend.status} disabled={busy} onClick={async () => {
