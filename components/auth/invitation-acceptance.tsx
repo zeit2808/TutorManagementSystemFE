@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { enterSignedIn } from "@/lib/navigation";
 import { useState } from "react";
 import { ArrowRight, Building2, LogIn, LogOut } from "lucide-react";
 import { identityApi } from "@/lib/api";
@@ -34,7 +34,6 @@ export function InvitationAcceptance({ initialToken }: { initialToken: string })
 }
 
 function InvitationDetails({ token }: { token: string }) {
-  const router = useRouter();
   const preview = useResource(() => identityApi.previewInvitation(token), [token]);
   const { user, status } = useSessionUser();
   const accept = useAction({ redirectOnUnauthorized: false });
@@ -48,7 +47,7 @@ function InvitationDetails({ token }: { token: string }) {
 
   async function acceptSignedIn() {
     const result = await accept.run(() => identityApi.acceptInvitationAsMember(token));
-    if (result) router.replace(`/centers/${result.centerId}`);
+    if (result) enterSignedIn(`/centers/${result.centerId}`);
   }
 
   function switchAccount() {

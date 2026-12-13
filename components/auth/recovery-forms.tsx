@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowRight, MailCheck, Send } from "lucide-react";
 import { authApi } from "@/lib/api";
 import { useAction } from "@/lib/hooks/use-resource";
 import { isStrongPassword, validateEmail, validateUsername, validateVietnamMobile } from "@/lib/validation";
 import { Button, ErrorNotice, Field, Notice } from "@/components/ui/primitives";
 import { PasswordChecklist } from "./password-checklist";
+import { useReliableRouter } from "@/lib/navigation";
 
 export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
@@ -51,7 +51,7 @@ export function ForgotPasswordForm() {
 }
 
 export function ResetPasswordForm({ initialEmail = "" }: { initialEmail?: string }) {
-  const router = useRouter();
+  const router = useReliableRouter();
   const [email, setEmail] = useState(initialEmail);
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
@@ -148,7 +148,7 @@ export function VerifyEmailForm({ initialToken = "" }: { initialToken?: string }
 }
 
 export function AcceptInvitationForm({ initialToken = "" }: { initialToken?: string }) {
-  const router = useRouter();
+  const router = useReliableRouter();
   const [token, setToken] = useState(initialToken);
   const [username, setUsername] = useState("");
   const [phone, setPhone] = useState("");

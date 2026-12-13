@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { ApiError } from "@/lib/api";
+import { useReliableRouter } from "@/lib/navigation";
 
 export interface Resource<T> {
   data: T | undefined;
@@ -69,7 +70,7 @@ export interface ResourceOptions {
  * shows at once while a fresh copy loads.
  */
 export function useResource<T>(loader: () => Promise<T>, deps: unknown[], options: ResourceOptions = {}): Resource<T> {
-  const router = useRouter();
+  const router = useReliableRouter();
   // usePathname, not window.location: during a client navigation the address bar changes only after this renders.
   const pathname = usePathname();
   // Callers pass primitive dependencies; serialising them gives a stable key for the effect.
@@ -140,7 +141,7 @@ const OUTCOME_MS = { success: 1600, error: 2200 } as const;
  */
 export function useAction(options: { redirectOnUnauthorized?: boolean } = {}) {
   const redirectOnUnauthorized = options.redirectOnUnauthorized ?? true;
-  const router = useRouter();
+  const router = useReliableRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [outcome, setOutcome] = useState<"success" | "error" | null>(null);

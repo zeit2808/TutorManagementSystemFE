@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { NavLink } from "@/components/ui/nav-link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { ArrowRight, BookOpen, Building2, Check, ClipboardList, Coins, FileClock, Inbox, LoaderCircle, Mail, MailPlus, Pause, Pencil, Play, Plus, RefreshCcw, Search, Send, ShieldAlert, X } from "lucide-react";
 import { ApiError, authApi, identityApi, organizationsApi, type Center, type CenterChangeRequest, type CenterInvitation, type ChangeQueueStatus, type MemberInvitation } from "@/lib/api";
 import { useSessionUser } from "@/lib/auth/session";
@@ -18,9 +18,10 @@ import { ChangeRequestCard, ProfileFacts, StatusHistory, centerLifecycle } from 
 import { PayrollConfigPanel } from "./payroll-config";
 import { AccountMenu } from "@/components/ui/account-menu";
 import { rememberWorkspace } from "@/lib/auth/workspace";
+import { useReliableRouter } from "@/lib/navigation";
 
 export function PlatformFrame({ children }: { children: ReactNode }) {
-  const router = useRouter();
+  const router = useReliableRouter();
   const pathname = usePathname();
   const { user, status } = useSessionUser();
 

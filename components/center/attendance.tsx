@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { CalendarDays, Check, CheckCircle2, ClipboardCheck, Clock3, History, MapPin, MessageSquarePlus, PencilLine, Save, Send, UserRound, UsersRound } from "lucide-react";
 import { academicsApi, type AttendanceMark, type AttendanceRevision, type AttendanceSheet, type AttendanceStudent } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
@@ -11,6 +11,7 @@ import { addDays, formatDateTime, formatDayMonth, formatDuration, formatTimeRang
 import { attendanceStatus, markLabels, markOptions, revisionActions } from "@/lib/labels";
 import { Badge, Button, EmptyState, ErrorNotice, Field, Notice, PageHeader, Panel, SkeletonRows, StateRail } from "@/components/ui/primitives";
 import { useCenter } from "./center-frame";
+import { useReliableRouter } from "@/lib/navigation";
 
 /** Managers see every session. Other members see only sessions of the teacher profile linked to their login. */
 export function AttendanceWorkspace() {
@@ -26,7 +27,7 @@ function endOfVietnamDay(startUtc: string) {
 
 function AttendanceInner() {
   const { centerId, canManage } = useCenter();
-  const router = useRouter();
+  const router = useReliableRouter();
   const params = useSearchParams();
   const selectedId = params.get("session") ?? "";
   const lookups = useCenterLookups(centerId);

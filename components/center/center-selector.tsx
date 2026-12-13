@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowRight, BookOpen, LoaderCircle, Building2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { identityApi } from "@/lib/api";
 import { useSessionUser } from "@/lib/auth/session";
@@ -11,9 +10,10 @@ import { centerStatus, roleLabel } from "@/lib/labels";
 import { initials } from "@/lib/format";
 import { Badge, EmptyState, ErrorNotice, PageHeader, SkeletonRows } from "@/components/ui/primitives";
 import { AccountMenu } from "@/components/ui/account-menu";
+import { useReliableRouter } from "@/lib/navigation";
 
 export function CenterSelector() {
-  const router = useRouter();
+  const router = useReliableRouter();
   const { user } = useSessionUser();
   const centers = useResource(() => identityApi.myCenters(), []);
 

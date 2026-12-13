@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { ArrowRight, BookOpen, CalendarDays, KeyRound, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, GraduationCap, LoaderCircle, School, Search, Send, ShieldAlert, Users, WalletCards } from "lucide-react";
 import { academicsApi, type ClassApplication, type DirectoryCenter, type DirectoryClass, type OpenClass } from "@/lib/api";
 import { useSessionUser } from "@/lib/auth/session";
@@ -16,6 +16,7 @@ import { Badge, Button, ButtonLink, EmptyState, ErrorNotice, Field, Meter, Notic
 import { ConflictList } from "@/components/ui/conflict-dialog";
 import { AccountMenu } from "@/components/ui/account-menu";
 import { rememberWorkspace } from "@/lib/auth/workspace";
+import { useReliableRouter } from "@/lib/navigation";
 
 const RECENT_KEY = "tm.student.recentCenters";
 const GUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -92,7 +93,7 @@ function BackupPasswordReminder() {
 }
 
 export function StudentFrame({ children }: { children: ReactNode }) {
-  const router = useRouter();
+  const router = useReliableRouter();
   const pathname = usePathname();
   const { user, status } = useSessionUser();
 
@@ -137,7 +138,7 @@ export function StudentFrame({ children }: { children: ReactNode }) {
 }
 
 export function StudentHome() {
-  const router = useRouter();
+  const router = useReliableRouter();
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [recent, setRecent] = useState<RecentCenter[]>([]);

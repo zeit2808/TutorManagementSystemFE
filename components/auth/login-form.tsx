@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { enterSignedIn } from "@/lib/navigation";
 import { Eye, EyeOff, KeyRound, LogIn } from "lucide-react";
 import { authApi } from "@/lib/api";
 import { resolveLandingPath } from "@/lib/auth/session";
@@ -9,7 +9,6 @@ import { useAction } from "@/lib/hooks/use-resource";
 import { Button, ButtonLink, ErrorNotice, Field } from "@/components/ui/primitives";
 
 export function LoginForm({ nextPath }: { nextPath?: string }) {
-  const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -28,7 +27,7 @@ export function LoginForm({ nextPath }: { nextPath?: string }) {
       await authApi.login({ username: username.trim(), password });
       return true;
     });
-    if (ok) router.replace(await resolveLandingPath(nextPath));
+    if (ok) enterSignedIn(await resolveLandingPath(nextPath));
   }
 
   return (

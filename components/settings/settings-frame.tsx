@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   ArrowLeft,
   BookOpen,
@@ -23,6 +23,7 @@ import { useSessionUser } from "@/lib/auth/session";
 import { readWorkspace, type Workspace } from "@/lib/auth/workspace";
 import { initials } from "@/lib/format";
 import { AccountMenu } from "@/components/ui/account-menu";
+import { useReliableRouter } from "@/lib/navigation";
 
 export interface SettingsNavItem {
   href: string;
@@ -60,7 +61,7 @@ export const settingsGroups: Array<{ label: string; items: SettingsNavItem[] }> 
  * section on the right. On phones the list is the /settings page itself and each section opens on its own.
  */
 export function SettingsFrame({ children }: { children: ReactNode }) {
-  const router = useRouter();
+  const router = useReliableRouter();
   const pathname = usePathname();
   const { user, status } = useSessionUser();
   const { account } = useAccount(status === "ready");

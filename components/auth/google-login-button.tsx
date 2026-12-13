@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { enterSignedIn } from "@/lib/navigation";
 import Script from "next/script";
 import { LoaderCircle } from "lucide-react";
 import { ApiError, authApi } from "@/lib/api";
@@ -70,7 +70,6 @@ export function GoogleButton({ onCredential, text = "continue_with" }: { onCrede
 }
 
 export function GoogleLoginButton({ nextPath }: { nextPath?: string }) {
-  const router = useRouter();
   const action = useAction({ redirectOnUnauthorized: false });
   const [linkRequired, setLinkRequired] = useState(false);
 
@@ -85,7 +84,7 @@ export function GoogleLoginButton({ nextPath }: { nextPath?: string }) {
       }
       return true;
     });
-    if (ok) router.replace(await resolveLandingPath(nextPath));
+    if (ok) enterSignedIn(await resolveLandingPath(nextPath));
   }
 
   return (

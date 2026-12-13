@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { CalendarDays, CheckCircle2, GraduationCap, Home, LoaderCircle, LogOut, UserRoundX } from "lucide-react";
 import { academicsApi, ApiError, type ScheduleCheck, type WeeklySlot } from "@/lib/api";
 import { useSessionUser } from "@/lib/auth/session";
@@ -11,6 +11,7 @@ import { formatDate, formatDateTime, formatDuration } from "@/lib/format";
 import { validateName, validateVietnamMobile } from "@/lib/validation";
 import { Badge, Button, ButtonLink, ErrorNotice, Field, KeyValue, Notice } from "@/components/ui/primitives";
 import { ConflictList, scheduleCheckFrom } from "@/components/ui/conflict-dialog";
+import { useReliableRouter } from "@/lib/navigation";
 
 const WEEKDAY_LABELS: Record<string, string> = {
   Monday: "Thứ 2", Tuesday: "Thứ 3", Wednesday: "Thứ 4", Thursday: "Thứ 5", Friday: "Thứ 6", Saturday: "Thứ 7", Sunday: "Chủ nhật",
@@ -23,7 +24,7 @@ function weeklyText(slots: WeeklySlot[]) {
 
 /** Both link pages need a signed-in student login; staff logins are told to switch account. */
 function useStudentGate() {
-  const router = useRouter();
+  const router = useReliableRouter();
   const pathname = usePathname();
   const { user, status } = useSessionUser();
   useEffect(() => {
@@ -124,7 +125,7 @@ export function ActivationPage({ token }: { token: string }) {
 
 export function JoinClassPage({ token }: { token: string }) {
   const gate = useStudentGate();
-  const router = useRouter();
+  const router = useReliableRouter();
   const preview = useResource(() => (gate.ready && gate.isStudent ? academicsApi.previewClassInvite(token) : Promise.resolve(null)), [token, gate.ready, gate.isStudent]);
   const action = useAction({ redirectOnUnauthorized: false });
   const [code, setCode] = useState("");

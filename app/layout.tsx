@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { NavigationWatchdog } from "@/components/ui/navigation-watchdog";
 import { ViewTransitionGuard } from "@/components/ui/view-transition-guard";
 import { ThemeWatcher } from "@/lib/theme";
 import { THEME_BOOT_SCRIPT } from "@/lib/theme-script";
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body suppressHydrationWarning>
         <ThemeWatcher />
         <ViewTransitionGuard />
+        <NavigationWatchdog />
         {children}
       </body>
     </html>
