@@ -7,27 +7,8 @@ import { useAction } from "@/lib/hooks/use-resource";
 import type { CenterLookups } from "@/lib/hooks/use-lookups";
 import { addDays, formatDayMonth, formatSlot, formatTime, formatTimeRange, formatWeekday, isSameLocalDay } from "@/lib/format";
 import { Button, Dialog, ErrorNotice, Field } from "@/components/ui/primitives";
+import { clock, DAY_MS, dayIndexOf, hourRange, localMinutes, placeWeek, ROW_PX, STEP, type Placed as GridPlaced } from "@/components/schedule/week-grid-layout";
 import { hasImpactClash, ImpactSummary } from "./session-impact";
-
-/** Grid step: drops snap to 30 minutes (chốt 23/10). */
-const STEP = 30;
-const ROW_PX = 30;
-const DAY_MS = 24 * 3600 * 1000;
-const VIETNAM_OFFSET_MS = 7 * 3600 * 1000;
-
-/** Minutes after Vietnam midnight of the day the instant falls in. */
-function localMinutes(iso: string) {
-  const shifted = new Date(new Date(iso).getTime() + VIETNAM_OFFSET_MS);
-  return shifted.getUTCHours() * 60 + shifted.getUTCMinutes();
-}
-
-function dayIndexOf(iso: string, weekStart: Date) {
-  return Math.floor((new Date(iso).getTime() - weekStart.getTime()) / DAY_MS);
-}
-
-function clock(minutes: number) {
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-}
 
 /** Half-open overlap, like the server's exclusion constraints: touching end/start is not a clash. */
 function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number) {
@@ -38,33 +19,7 @@ export function isMovable(session: TeachingSession, now: number) {
   return session.isActive && new Date(session.startUtc).getTime() > now;
 }
 
-interface Placed { session: TeachingSession; day: number; top: number; height: number; lane: number; lanes: number }
-
-/** Sessions of one day side by side when they overlap (e.g. two rooms at once). */
-function placeDay(items: Array<{ session: TeachingSession; start: number; end: number }>, day: number, from: number): Placed[] {
-  const sorted = [...items].sort((a, b) => a.start - b.start || b.end - a.end);
-  const placed: Placed[] = [];
-  let cluster: Array<{ item: (typeof sorted)[number]; lane: number }> = [];
-  let clusterEnd = -1;
-  const flush = () => {
-    const lanes = Math.max(1, ...cluster.map((x) => x.lane + 1));
-    for (const { item, lane } of cluster) {
-      placed.push({ session: item.session, day, lane, lanes, top: ((item.start - from) / STEP) * ROW_PX, height: Math.max(ROW_PX, ((item.end - item.start) / STEP) * ROW_PX) });
-    }
-    cluster = [];
-  };
-  for (const item of sorted) {
-    if (cluster.length > 0 && item.start >= clusterEnd) { flush(); clusterEnd = -1; }
-    const laneEnds: number[] = [];
-    for (const x of cluster) laneEnds[x.lane] = Math.max(laneEnds[x.lane] ?? -1, x.item.end);
-    let lane = laneEnds.findIndex((end) => end <= item.start);
-    if (lane < 0) lane = laneEnds.length;
-    cluster.push({ item, lane });
-    clusterEnd = Math.max(clusterEnd, item.end);
-  }
-  if (cluster.length > 0) flush();
-  return placed;
-}
+type Placed = GridPlaced<TeachingSession>;
 
 type Verdict =
   | { tone: "blocked"; lines: string[] }
@@ -97,30 +52,10 @@ export function ScheduleWeekGrid({ centerId, weekStart, sessions, allSessions, l
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
   const today = new Date(now);
 
-  const { from, to } = useMemo(() => {
-    let first = 6 * 60;
-    let last = 22 * 60;
-    for (const item of sessions) {
-      const start = localMinutes(item.startUtc);
-      const length = (new Date(item.endUtc).getTime() - new Date(item.startUtc).getTime()) / 60000;
-      first = Math.min(first, Math.floor(start / 60) * 60);
-      last = Math.max(last, Math.min(24 * 60, Math.ceil((start + length) / 60) * 60));
-    }
-    return { from: first, to: last };
-  }, [sessions]);
+  const { from, to } = useMemo(() => hourRange(sessions), [sessions]);
   const rows = (to - from) / STEP;
 
-  const placed = useMemo(() => {
-    const byDay = new Map<number, Array<{ session: TeachingSession; start: number; end: number }>>();
-    for (const session of sessions) {
-      const day = dayIndexOf(session.startUtc, weekStart);
-      if (day < 0 || day > 6) continue;
-      const start = localMinutes(session.startUtc);
-      const end = Math.min(24 * 60, start + (new Date(session.endUtc).getTime() - new Date(session.startUtc).getTime()) / 60000);
-      byDay.set(day, [...(byDay.get(day) ?? []), { session, start, end }]);
-    }
-    return [...byDay.entries()].flatMap(([day, items]) => placeDay(items, day, from));
-  }, [sessions, weekStart, from]);
+  const placed = useMemo(() => placeWeek(sessions, weekStart, from), [sessions, weekStart, from]);
 
   const [drag, setDrag] = useState<{ session: TeachingSession; grab: number; length: number } | null>(null);
   const [target, setTarget] = useState<Target | null>(null);
