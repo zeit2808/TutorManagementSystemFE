@@ -50,9 +50,10 @@ export function StudentDashboard({ joinedClass }: { joinedClass?: string } = {})
       {notice && <Notice tone="success" onDismiss={() => setNotice(null)}>{notice}</Notice>}
       <NoticesPanel reloadToken={reloadToken} onRequest={setRequest} onChanged={refresh} />
       <PersonalSchedule
-        title="Hai tuần của tôi"
+        title="Lịch học"
         description="Buổi đã hủy hoặc không diễn ra vẫn hiện kèm lý do. “Trùng giờ” nghĩa là bạn có hai buổi cùng lúc."
         reloadToken={reloadToken}
+        gridViewKey="student.schedule.view"
         actions={(entry, now) =>
           entry.role === "Student" && entry.status === "Scheduled" && !entry.absenceRequestStatus && new Date(entry.startUtc).getTime() > now
             ? <Button size="sm" variant="ghost" onClick={() => excuse(entry)}>Xin vắng</Button>
