@@ -85,10 +85,10 @@ export function PersonalSchedule({ title, description, role, actions, linkFor, o
       description={description}
       flush
       actions={
-        <div className="week-nav">
+        <div className="week-nav personal-week-nav">
           {gridViewKey && <Segmented label="Kiểu xem" value={view} onChange={setView} options={[{ value: "list", label: "Danh sách" }, { value: "grid", label: "Lưới" }]} />}
           <Button size="sm" icon={<ChevronLeft aria-hidden="true" />} aria-label={`${span} trước`} onClick={() => setWeekStart(addDays(weekStart, -rangeDays))} />
-          <strong>{formatDate(weekStart)} – {formatDate(addDays(weekStart, rangeDays - 1))}</strong>
+          <strong>{formatDayMonth(weekStart)} – {formatDate(addDays(weekStart, rangeDays - 1))}</strong>
           <Button size="sm" icon={<ChevronRight aria-hidden="true" />} aria-label={`${span} sau`} onClick={() => setWeekStart(addDays(weekStart, rangeDays))} />
           <Button size="sm" variant="ghost" onClick={() => setWeekStart(startOfWeek(new Date()))}>Tuần này</Button>
           <Button size="sm" variant="ghost" icon={<RefreshCcw aria-hidden="true" />} aria-label="Làm mới" onClick={() => void schedule.reload()} pending={schedule.loading && Boolean(schedule.data)} />
@@ -165,7 +165,7 @@ function PersonalWeekGrid({ weekStart, entries, colors, showRole, now, onOpen }:
 
   return (
     <div className="week-grid-scroll">
-      <div className="week-grid" style={{ ["--rows" as string]: rows, ["--row" as string]: `${ROW_PX}px` }}>
+      <div className="week-grid personal-week-grid" style={{ ["--rows" as string]: rows, ["--row" as string]: `${ROW_PX}px` }}>
         <div className="week-grid-corner" />
         {days.map((day) => (
           <div key={day.toISOString()} className={`week-grid-head${isSameLocalDay(day, today) ? " is-today" : ""}`}>
