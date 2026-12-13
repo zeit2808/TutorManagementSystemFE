@@ -756,6 +756,14 @@ a.center-card:hover { border-color: var(--brand-line-strong); transform: transla
 .choice.disabled { cursor: not-allowed; background: var(--surface-2); }
 .choice-text { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
 .choice-text strong { font-size: var(--text-md); }
+.enroll-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.enroll-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.enroll-status { margin: 0; color: var(--text-2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.enroll-pick { min-height: 180px; max-height: 360px; padding: 0; overflow-y: auto; }
+.enroll-pick .choice { padding: 10px 12px; }
+.enroll-pick .choice.is-member { opacity: 0.6; }
+.enroll-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.enroll-errors { display: grid; gap: 4px; margin: 0; padding-left: 18px; }
 
 /* ───────────────────────── Settings (account & security) ───────────────────────── */
 .settings-card { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-panel); }
