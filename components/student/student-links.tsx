@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDays, CheckCircle2, GraduationCap, Home, LoaderCircle, LogOut, UserRoundX } from "lucide-react";
+import { CalendarDays, CheckCircle2, CircleUserRound, GraduationCap, Home, LoaderCircle, LogOut, UserRoundX } from "lucide-react";
 import { academicsApi, ApiError, type ScheduleCheck, type WeeklySlot } from "@/lib/api";
+import { useAccount } from "@/lib/auth/account";
 import { useSessionUser } from "@/lib/auth/session";
 import { useLogout } from "@/lib/auth/use-logout";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
@@ -94,16 +95,37 @@ function StaffAccountNotice() {
 
 // ---------------- /activate/[token] ----------------
 
+/** Lower-case, no Vietnamese marks, single spaces: "Lê  Minh Châu" and "le minh chau" compare equal. */
+function comparableName(name: string) {
+  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/**
+ * True when the account has a name of its own and it is not the profile's. A parent's Google account legitimately
+ * differs from the child's profile, so this only asks for a deliberate confirmation; it never blocks.
+ */
+function namesDiffer(accountDisplayName: string | null | undefined, profileName: string) {
+  const account = accountDisplayName?.trim();
+  return Boolean(account) && comparableName(account!) !== comparableName(profileName);
+}
+
 export function ActivationPage({ token }: { token: string }) {
   const gate = useStudentGate();
   const preview = useResource(() => (gate.ready && gate.isStudent ? academicsApi.previewActivation(token) : Promise.resolve(null)), [token, gate.ready, gate.isStudent]);
   const action = useAction({ redirectOnUnauthorized: false });
   const [result, setResult] = useState<"linked" | "declined" | null>(null);
+  const [confirmedOther, setConfirmedOther] = useState(false);
+  const { account } = useAccount(gate.ready && gate.isStudent);
+  const { logout, pending: loggingOut } = useLogout();
 
   if (!gate.ready) return <Waiting text="Đang kiểm tra đăng nhập…" />;
   if (!gate.isStudent) return <StaffAccountNotice />;
 
+  const accountLabel = account?.displayName?.trim() || account?.email || null;
+  const mismatch = Boolean(preview.data && account && namesDiffer(account.displayName, preview.data.fullName));
+
   async function accept() {
+    if (mismatch && !confirmedOther) return;
     if (await action.run(() => academicsApi.acceptActivation(token))) setResult("linked");
   }
   async function decline() {
@@ -144,14 +166,40 @@ export function ActivationPage({ token }: { token: string }) {
               {preview.data.classNames.length > 0 && <span>Đang học {preview.data.classNames.join(", ")}</span>}
             </div>
           </div>
-          <p>Đây có phải là bạn không?</p>
+          {accountLabel && (
+            <p className="inline-status col-muted">
+              <CircleUserRound aria-hidden="true" />
+              <span>Bạn đang đăng nhập bằng <strong>{accountLabel}</strong>{account?.displayName?.trim() && account.email ? ` (${account.email})` : ""}</span>
+            </p>
+          )}
+          {mismatch && !hasProfile && (
+            <Notice tone="warning" title="Tên tài khoản khác tên hồ sơ">
+              <p>
+                Hồ sơ này tên <strong>{preview.data.fullName}</strong>, còn tài khoản bạn đang dùng tên <strong>{account?.displayName?.trim()}</strong>.
+                Kích hoạt xong, tài khoản này sẽ xem được lịch học, điểm danh và học phí của hồ sơ.
+              </p>
+              <p>Nếu đây là tài khoản của phụ huynh, hãy đánh dấu xác nhận bên dưới. Nếu mở nhầm tài khoản, hãy đổi tài khoản.</p>
+              <div className="notice-inline-action">
+                <Button size="sm" icon={<LogOut aria-hidden="true" />} pending={loggingOut} onClick={() => void logout(`/login?next=${encodeURIComponent(window.location.pathname)}`)}>
+                  Đổi tài khoản
+                </Button>
+              </div>
+            </Notice>
+          )}
+          <p>Đây có phải là bạn{mismatch ? " hoặc con bạn" : ""} không?</p>
+          {mismatch && !hasProfile && (
+            <label className="choice-inline">
+              <input type="checkbox" checked={confirmedOther} onChange={(event) => setConfirmedOther(event.target.checked)} />
+              <span>Tôi xác nhận hồ sơ <strong>{preview.data.fullName}</strong> là của tôi hoặc con tôi.</span>
+            </label>
+          )}
           {hasProfile ? (
             <Notice tone="warning" title="Tài khoản của bạn đã có hồ sơ khác ở trung tâm này">
               Trung tâm đã được báo để hợp nhất hai hồ sơ. Bạn không cần làm gì thêm; sau khi trung tâm xử lý, lịch của bạn sẽ đầy đủ.
             </Notice>
           ) : (
             <div className="inline-action">
-              <Button variant="primary" icon={<CheckCircle2 aria-hidden="true" />} pending={action.pending} status={action.status} onClick={() => void accept()}>Đúng là tôi</Button>
+              <Button variant="primary" icon={<CheckCircle2 aria-hidden="true" />} pending={action.pending} status={action.status} disabled={mismatch && !confirmedOther} onClick={() => void accept()}>Đúng là tôi</Button>
               <Button icon={<UserRoundX aria-hidden="true" />} disabled={action.pending} onClick={() => void decline()}>Không phải tôi</Button>
             </div>
           )}
