@@ -7,18 +7,60 @@ import { academicsApi, ApiError, type ScheduleCheck, type WeeklySlot } from "@/l
 import { useSessionUser } from "@/lib/auth/session";
 import { useLogout } from "@/lib/auth/use-logout";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
-import { formatDate, formatDateTime, formatDuration } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 import { validateName, validateVietnamMobile } from "@/lib/validation";
 import { Badge, Button, ButtonLink, ErrorNotice, Field, KeyValue, Notice } from "@/components/ui/primitives";
 import { ConflictList, scheduleCheckFrom } from "@/components/ui/conflict-dialog";
 
-const WEEKDAY_LABELS: Record<string, string> = {
-  Monday: "Thứ 2", Tuesday: "Thứ 3", Wednesday: "Thứ 4", Thursday: "Thứ 5", Friday: "Thứ 6", Saturday: "Thứ 7", Sunday: "Chủ nhật",
+const WEEKDAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const WEEKDAY_NUMBERS: Record<string, string> = {
+  Monday: "2", Tuesday: "3", Wednesday: "4", Thursday: "5", Friday: "6", Saturday: "7",
 };
 
-function weeklyText(slots: WeeklySlot[]) {
-  if (slots.length === 0) return "Chưa có lịch cố định";
-  return slots.map((slot) => `${WEEKDAY_LABELS[slot.weekday] ?? slot.weekday} ${slot.startTime.slice(0, 5)} (${formatDuration(slot.durationMinutes)})`).join(" · ");
+function weekdayRank(weekday: string) {
+  const index = WEEKDAY_ORDER.indexOf(weekday);
+  return index < 0 ? WEEKDAY_ORDER.length : index;
+}
+
+/** "Thứ 2, 4, 6" for weekdays; Sunday (and anything unknown) is spelled out: "Thứ 7, Chủ nhật". */
+function weekdaysText(weekdays: string[]) {
+  const numbers = weekdays.filter((day) => WEEKDAY_NUMBERS[day]).map((day) => WEEKDAY_NUMBERS[day]);
+  const others = weekdays.filter((day) => !WEEKDAY_NUMBERS[day]).map((day) => (day === "Sunday" ? "Chủ nhật" : day));
+  return [...(numbers.length ? [`Thứ ${numbers.join(", ")}`] : []), ...others].join(", ");
+}
+
+function endTime(start: string, minutes: number) {
+  const [hours, mins] = start.split(":").map(Number);
+  const total = ((hours * 60 + mins + minutes) % 1440 + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+/** One line per time slot, weekdays sharing the same start and length grouped: "Thứ 2, 4, 6 · 18:00–19:30". */
+function weeklyLines(slots: WeeklySlot[]) {
+  const groups = new Map<string, { start: string; minutes: number; days: string[] }>();
+  for (const slot of [...slots].sort((a, b) => weekdayRank(a.weekday) - weekdayRank(b.weekday) || a.startTime.localeCompare(b.startTime))) {
+    const start = slot.startTime.slice(0, 5);
+    const key = `${start}|${slot.durationMinutes}`;
+    const group = groups.get(key) ?? { start, minutes: slot.durationMinutes, days: [] };
+    if (!group.days.includes(slot.weekday)) group.days.push(slot.weekday);
+    groups.set(key, group);
+  }
+  return [...groups.values()].map((group) => ({
+    key: `${group.start}|${group.minutes}`,
+    days: weekdaysText(group.days),
+    time: `${group.start}–${endTime(group.start, group.minutes)}`,
+  }));
+}
+
+function WeeklySchedule({ slots }: { slots: WeeklySlot[] }) {
+  if (slots.length === 0) return <>Chưa có lịch cố định</>;
+  return (
+    <ul className="schedule-lines">
+      {weeklyLines(slots).map((line) => (
+        <li key={line.key}><span>{line.days}</span><span className="schedule-lines-sep" aria-hidden="true">·</span><time>{line.time}</time></li>
+      ))}
+    </ul>
+  );
 }
 
 /** Both link pages need a signed-in student login; staff logins are told to switch account. */
@@ -189,7 +231,7 @@ export function JoinClassPage({ token }: { token: string }) {
           <KeyValue
             items={[
               { label: "Giáo viên", value: data.teacherNames.length ? data.teacherNames.join(", ") : "Chưa phân công" },
-              { label: "Lịch học", value: weeklyText(data.weeklySchedule) },
+              { label: "Lịch học", value: <WeeklySchedule slots={data.weeklySchedule} /> },
               { label: "Thời gian", value: data.startDate ? `${formatDate(data.startDate)}${data.endDate ? ` – ${formatDate(data.endDate)}` : ""}` : "Chưa có buổi" },
               { label: "Còn chỗ", value: data.seatsLeft > 0 ? `${data.seatsLeft} chỗ` : <Badge tone="danger">Đã đủ</Badge> },
               { label: "Link hết hạn", value: formatDateTime(data.expiresAtUtc) },
@@ -206,10 +248,21 @@ export function JoinClassPage({ token }: { token: string }) {
               {data.hasProfileHere ? (
                 <Notice tone="info">Bạn đã có hồ sơ <strong>{data.profileName}</strong> ở trung tâm này; lớp mới sẽ được thêm vào đúng hồ sơ đó.</Notice>
               ) : (
-                <fieldset className="stack">
+                <fieldset className="choice-group" aria-describedby="studied-before-hint">
                   <legend className="field-label">Bạn đã từng học ở {data.centerName} chưa?</legend>
-                  <label className="choice-inline"><input type="radio" name="before" checked={before === "no"} onChange={() => setBefore("no")} /> Chưa, tôi là học sinh mới</label>
-                  <label className="choice-inline"><input type="radio" name="before" checked={before === "yes"} onChange={() => setBefore("yes")} /> Rồi, tôi đã học ở đây</label>
+                  <p id="studied-before-hint" className="field-hint">
+                    Nếu trung tâm đã có hồ sơ của bạn (kể cả khi đã nghỉ học), hãy chọn “Rồi” để không bị tạo trùng hồ sơ.
+                  </p>
+                  <div className="choice-options">
+                    <label className={`choice-card${before === "no" ? " is-selected" : ""}`}>
+                      <input type="radio" name="before" checked={before === "no"} onChange={() => setBefore("no")} />
+                      <span>Chưa, tôi là học sinh mới<small>Trung tâm sẽ tạo hồ sơ học sinh mới cho bạn.</small></span>
+                    </label>
+                    <label className={`choice-card${before === "yes" ? " is-selected" : ""}`}>
+                      <input type="radio" name="before" checked={before === "yes"} onChange={() => setBefore("yes")} />
+                      <span>Rồi, tôi đã học ở đây<small>Dùng link kích hoạt trung tâm gửi riêng để vào đúng hồ sơ cũ.</small></span>
+                    </label>
+                  </div>
                   {touched && errors.before && <p className="field-error">{errors.before}</p>}
                 </fieldset>
               )}
