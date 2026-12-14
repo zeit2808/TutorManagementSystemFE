@@ -551,7 +551,8 @@ export const academicsApi = {
   listClassInvites(centerId: Guid, classId: Guid) {
     return apiRequest<ClassInvite[]>(`/centers/${centerId}/classes/${classId}/invite-links`);
   },
-  createClassInvite(centerId: Guid, classId: Guid, input: { validDays: 1 | 7 | 30; maxUses?: number | null }) {
+  /** Revokes the class's other live links. codeMinutes 0: the code lasts as long as the link. */
+  createClassInvite(centerId: Guid, classId: Guid, input: { validDays: 1 | 7 | 30; maxUses?: number | null; codeMinutes: 0 | 5 | 30 }) {
     return apiRequest<ClassInvite>(`/centers/${centerId}/classes/${classId}/invite-links`, { method: "POST", body: input });
   },
   revokeClassInvite(centerId: Guid, inviteId: Guid) {

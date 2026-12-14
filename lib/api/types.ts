@@ -189,6 +189,11 @@ export interface ClassInvite {
   createdAtUtc: IsoDateTime;
   revokedAtUtc?: IsoDateTime | null;
   isActive: boolean;
+  /** How long each code lives once issued (5 or 30); null: as long as the link. */
+  codeMinutes?: number | null;
+  /** When the current code stops working; null: with the link. */
+  codeExpiresAtUtc?: IsoDateTime | null;
+  isCodeLive: boolean;
 }
 
 export interface ClassInvitePreview {

@@ -322,7 +322,7 @@ export function JoinClassPage({ token }: { token: string }) {
                 </Notice>
               ) : (
                 <>
-                  <Field label="Mã lớp" required error={touched ? errors.code : null} hint="6 ký tự trung tâm gửi kèm link.">
+                  <Field label="Mã lớp" required error={touched ? errors.code : null} hint="6 ký tự thầy cô đọc trong buổi học hoặc gửi kèm link. Mã chỉ dùng được trong ít phút; hết hạn thì xin mã mới, link vẫn dùng được.">
                     {(id, describedBy) => <input id={id} aria-describedby={describedBy} value={code} maxLength={8} autoComplete="off" className="code-input" onChange={(event) => setCode(event.target.value.toUpperCase())} />}
                   </Field>
                   {needsProfile && before === "no" && (

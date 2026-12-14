@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Ban, Check, Copy, KeyRound, Link2, RefreshCcw, Shuffle, Ticket, UserCheck } from "lucide-react";
+import { useNow } from "@/lib/hooks/use-now";
+import { Ban, Check, Copy, History, KeyRound, Link2, RefreshCcw, Shuffle, Ticket, Timer, UserCheck } from "lucide-react";
 import { academicsApi, type ActivationLink, type ClassInvite, type Student, type TeachingClass } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
 import { formatDateTime } from "@/lib/format";
@@ -25,13 +26,14 @@ async function copyText(text: string) {
   }
 }
 
-export function CopyButton({ text, label = "Chép" }: { text: string; label?: string }) {
+export function CopyButton({ text, label = "Chép", disabled }: { text: string; label?: string; disabled?: boolean }) {
   const [done, setDone] = useState(false);
   return (
     <Button
       size="sm"
       variant="ghost"
       icon={done ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+      disabled={disabled}
       onClick={() => void copyText(text).then((ok) => {
         setDone(ok);
         if (ok) window.setTimeout(() => setDone(false), 1500);
@@ -257,19 +259,90 @@ const VALID_DAYS: Array<{ value: 1 | 7 | 30; label: string }> = [
   { value: 30, label: "30 ngày" },
 ];
 
+const CODE_MINUTES: Array<{ value: 0 | 5 | 30; label: string }> = [
+  { value: 5, label: "5 phút" },
+  { value: 30, label: "30 phút" },
+  { value: 0, label: "Theo hạn link" },
+];
+
+function codeLifeText(minutes: number | null | undefined) {
+  return minutes ? `${minutes} phút` : "theo hạn link";
+}
+
+/** "4:05" left on the code, or null once it has run out. */
+function countdown(expiresAtUtc: string, now: number) {
+  const left = Math.ceil((Date.parse(expiresAtUtc) - now) / 1000);
+  if (left <= 0) return null;
+  return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+}
+
+/** Why a listed link no longer works (the list only holds the live link and these). */
+function inviteState(invite: ClassInvite) {
+  if (invite.revokedAtUtc) return "Đã thu hồi";
+  if (invite.maxUses && invite.useCount >= invite.maxUses) return "Hết lượt";
+  return "Hết hạn";
+}
+
+/** The class's one live link: link, code with its countdown, "Mã mới" and "Thu hồi". */
+function LiveInvite({ invite, className, busy, onChange }: {
+  invite: ClassInvite;
+  className: string;
+  busy: boolean;
+  onChange: (invite: ClassInvite, kind: "revoke" | "recode") => void;
+}) {
+  const now = useNow(1000);
+  const left = invite.codeExpiresAtUtc ? countdown(invite.codeExpiresAtUtc, now) : "";
+  const codeLive = left !== null;
+  const url = inviteUrl(invite.token);
+  return (
+    <div className="invite-live">
+      <div className="copy-row">
+        <code className="code copy-value">{url}</code>
+        <CopyButton text={url} label="Chép link" />
+      </div>
+      <div className={`invite-code-row${codeLive ? "" : " is-expired"}`}>
+        <span>Mã lớp: <strong className="invite-code">{invite.code}</strong></span>
+        {invite.codeExpiresAtUtc && (
+          codeLive
+            ? <Badge tone="info" icon={<Timer aria-hidden="true" />}>còn {left}</Badge>
+            : <Badge tone="neutral">Mã đã hết hạn</Badge>
+        )}
+        <Button size="sm" variant={codeLive ? "ghost" : "primary"} icon={<Shuffle aria-hidden="true" />} disabled={busy} onClick={() => onChange(invite, "recode")}>
+          Mã mới
+        </Button>
+        <CopyButton text={invite.code} label="Chép mã" disabled={!codeLive} />
+        <CopyButton
+          text={`Đăng ký lớp ${className}: ${url} — Mã: ${invite.code}${invite.codeMinutes ? ` (dùng trong ${invite.codeMinutes} phút)` : ""}`}
+          label="Chép cả hai"
+          disabled={!codeLive}
+        />
+      </div>
+      <p className="cell-note invite-meta">
+        Link hết hạn {formatDateTime(invite.expiresAtUtc)} · Mỗi mã dùng được {codeLifeText(invite.codeMinutes)} · Đã dùng {invite.useCount}{invite.maxUses ? `/${invite.maxUses}` : ""} lượt
+      </p>
+      <div className="invite-live-actions">
+        <Button size="sm" variant="ghost" icon={<Ban aria-hidden="true" />} disabled={busy} onClick={() => onChange(invite, "revoke")}>Thu hồi link</Button>
+      </div>
+    </div>
+  );
+}
+
 export function ClassInvitesPanel({ teachingClass }: { teachingClass: TeachingClass }) {
   const { centerId } = useCenter();
   const invites = useResource(() => academicsApi.listClassInvites(centerId, teachingClass.id), [centerId, teachingClass.id]);
   const joins = useResource(() => academicsApi.listClassInviteJoins(centerId, teachingClass.id), [centerId, teachingClass.id]);
   const action = useAction();
   const [validDays, setValidDays] = useState<1 | 7 | 30>(7);
+  const [codeMinutes, setCodeMinutes] = useState<0 | 5 | 30>(5);
   const [maxUses, setMaxUses] = useState("");
   const [classLinks, setClassLinks] = useState<ActivationLink[] | null>(null);
-  const active = (invites.data ?? []).filter((x) => x.isActive);
+  // The server keeps one live link per class; older live rows can only exist mid-refresh, so show the newest.
+  const live = (invites.data ?? []).find((x) => x.isActive) ?? null;
+  const past = (invites.data ?? []).filter((x) => x.id !== live?.id).slice(0, 10);
 
   async function create() {
     const uses = maxUses.trim() ? Number(maxUses) : null;
-    if (await action.run(() => academicsApi.createClassInvite(centerId, teachingClass.id, { validDays, maxUses: uses }))) {
+    if (await action.run(() => academicsApi.createClassInvite(centerId, teachingClass.id, { validDays, maxUses: uses, codeMinutes }))) {
       setMaxUses("");
       void invites.reload();
     }
@@ -290,46 +363,32 @@ export function ClassInvitesPanel({ teachingClass }: { teachingClass: TeachingCl
   return (
     <Panel
       title={<span className="title-with-count"><Ticket aria-hidden="true" />Mời vào lớp bằng link</span>}
-      description="Cho học sinh MỚI: gửi link và mã vào nhóm Zalo; em đăng nhập Google, nhập mã là vào lớp ngay, không cần duyệt. Học sinh đã có hồ sơ ở trung tâm thì dùng link kích hoạt riêng."
+      description="Cho học sinh MỚI: gửi link vào nhóm lớp, rồi đọc hoặc chiếu mã trong buổi học. Mã chỉ dùng được vài phút nên khó lọt ra ngoài; hết giờ thì bấm “Mã mới”. Mỗi lớp chỉ có một link đang dùng. Học sinh đã có hồ sơ ở trung tâm thì dùng link kích hoạt riêng."
       actions={<Button size="sm" variant="ghost" icon={<RefreshCcw aria-hidden="true" />} aria-label="Làm mới" onClick={() => { void invites.reload(); void joins.reload(); }} />}
     >
       <div className="panel-body stack">
         <ErrorNotice error={invites.error ?? action.error} onReload={() => void invites.reload()} onDismiss={action.clearError} />
         {!invites.data ? (
           <SkeletonRows rows={2} columns={2} />
-        ) : active.length === 0 ? (
-          <p className="col-muted">Chưa có link mời nào đang hoạt động.</p>
+        ) : live ? (
+          <LiveInvite invite={live} className={teachingClass.name} busy={action.pending} onChange={(invite, kind) => void change(invite, kind)} />
         ) : (
-          <ul className="invite-list">
-            {active.map((invite) => (
-              <li key={invite.id}>
-                <div className="copy-row">
-                  <code className="code copy-value">{inviteUrl(invite.token)}</code>
-                  <CopyButton text={inviteUrl(invite.token)} label="Chép link" />
-                </div>
-                <div className="copy-row">
-                  <span>Mã lớp: <strong className="invite-code">{invite.code}</strong></span>
-                  <CopyButton text={invite.code} label="Chép mã" />
-                  <CopyButton text={`Đăng ký lớp ${teachingClass.name}: ${inviteUrl(invite.token)} — Mã: ${invite.code}`} label="Chép cả hai" />
-                </div>
-                <p className="cell-note">
-                  Hạn {formatDateTime(invite.expiresAtUtc)} · Đã dùng {invite.useCount}{invite.maxUses ? `/${invite.maxUses}` : ""} lượt
-                </p>
-                <div className="inline-action">
-                  <Button size="sm" variant="ghost" icon={<Shuffle aria-hidden="true" />} disabled={action.pending} onClick={() => void change(invite, "recode")}>Đổi mã</Button>
-                  <Button size="sm" variant="ghost" icon={<Ban aria-hidden="true" />} disabled={action.pending} onClick={() => void change(invite, "revoke")}>Thu hồi</Button>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <p className="col-muted">Chưa có link mời nào đang hoạt động.</p>
         )}
 
         {teachingClass.isActive && (
           <div className="invite-create">
-            <Field label="Hiệu lực">
+            <Field label="Hạn link">
               {(id) => (
                 <select id={id} value={validDays} onChange={(event) => setValidDays(Number(event.target.value) as 1 | 7 | 30)}>
                   {VALID_DAYS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                </select>
+              )}
+            </Field>
+            <Field label="Mỗi mã dùng được" hint="Ngắn thì mã khó bị chuyển ra ngoài.">
+              {(id, describedBy) => (
+                <select id={id} aria-describedby={describedBy} value={codeMinutes} onChange={(event) => setCodeMinutes(Number(event.target.value) as 0 | 5 | 30)}>
+                  {CODE_MINUTES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                 </select>
               )}
             </Field>
@@ -339,8 +398,27 @@ export function ClassInvitesPanel({ teachingClass }: { teachingClass: TeachingCl
                   onChange={(event) => setMaxUses(event.target.value.replace(/\D/g, "").slice(0, 3))} />
               )}
             </Field>
-            <Button variant="primary" icon={<Link2 aria-hidden="true" />} pending={action.pending} status={action.status} onClick={() => void create()}>Tạo link mời</Button>
+            <div className="invite-create-submit">
+              <Button variant="primary" icon={<Link2 aria-hidden="true" />} pending={action.pending} status={action.status} onClick={() => void create()}>
+                {live ? "Tạo link mới" : "Tạo link mời"}
+              </Button>
+              {live && <p className="cell-note">Link đang dùng sẽ bị thu hồi ngay.</p>}
+            </div>
           </div>
+        )}
+
+        {past.length > 0 && (
+          <details className="invite-history">
+            <summary><History aria-hidden="true" />Link cũ ({past.length})</summary>
+            <ul className="plain-list">
+              {past.map((invite) => (
+                <li key={invite.id}>
+                  <Badge tone="neutral">{inviteState(invite)}</Badge>
+                  <span className="col-muted"> Tạo {formatDateTime(invite.createdAtUtc)} · Đã dùng {invite.useCount} lượt</span>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
 
         <div className="inline-action">
