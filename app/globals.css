@@ -271,6 +271,7 @@ input[type="checkbox"] { width: 16px; min-height: 16px; height: 16px; padding: 0
 .notice-body strong { font-weight: 700; }
 .notice-body p + p { margin-top: 2px; }
 .notice-action { flex: none; align-self: center; }
+.notice-inline-action { margin-top: 8px; }
 .notice .icon-button { margin: -5px -6px -5px 0; }
 .notice .trace { color: inherit; opacity: 0.78; font-size: var(--text-xs); }
 .notice-success { border-color: var(--success-line); background: var(--success-bg); color: var(--success); }
