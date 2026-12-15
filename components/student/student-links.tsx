@@ -221,7 +221,7 @@ export function JoinClassPage({ token }: { token: string }) {
   const [fullName, setFullName] = useState("");
   const [parentName, setParentName] = useState("");
   const [parentPhone, setParentPhone] = useState("");
-  const [before, setBefore] = useState<"" | "yes" | "no">("");
+  const [before, setBefore] = useState<"" | "yes" | "no">("no");
   const [touched, setTouched] = useState(false);
   const [clash, setClash] = useState<ScheduleCheck | null>(null);
 
@@ -297,18 +297,18 @@ export function JoinClassPage({ token }: { token: string }) {
                 <Notice tone="info">Bạn đã có hồ sơ <strong>{data.profileName}</strong> ở trung tâm này; lớp mới sẽ được thêm vào đúng hồ sơ đó.</Notice>
               ) : (
                 <fieldset className="choice-group" aria-describedby="studied-before-hint">
-                  <legend className="field-label">Bạn đã từng học ở {data.centerName} chưa?</legend>
+                  <legend className="field-label">{data.centerName} đã gửi riêng cho bạn link kích hoạt tài khoản chưa?</legend>
                   <p id="studied-before-hint" className="field-hint">
-                    Nếu trung tâm đã có hồ sơ của bạn (kể cả khi đã nghỉ học), hãy chọn “Rồi” để không bị tạo trùng hồ sơ.
+                    Hầu hết học sinh vào lớp bằng link này đều chọn “Chưa”, kể cả khi đã đăng ký qua Zalo hay với thầy cô. Chỉ chọn “Rồi” nếu trung tâm đã nhập sẵn hồ sơ và gửi riêng cho bạn một link kích hoạt.
                   </p>
                   <div className="choice-options">
                     <label className={`choice-card${before === "no" ? " is-selected" : ""}`}>
                       <input type="radio" name="before" checked={before === "no"} onChange={() => setBefore("no")} />
-                      <span>Chưa, tôi là học sinh mới<small>Trung tâm sẽ tạo hồ sơ học sinh mới cho bạn.</small></span>
+                      <span>Chưa, tôi vào lớp lần đầu bằng link này<small>Hệ thống tạo hồ sơ cho bạn và cho vào lớp ngay.</small></span>
                     </label>
                     <label className={`choice-card${before === "yes" ? " is-selected" : ""}`}>
                       <input type="radio" name="before" checked={before === "yes"} onChange={() => setBefore("yes")} />
-                      <span>Rồi, tôi đã học ở đây<small>Dùng link kích hoạt trung tâm gửi riêng để vào đúng hồ sơ cũ.</small></span>
+                      <span>Rồi, trung tâm đã gửi link kích hoạt riêng cho tôi<small>Bạn cần mở link kích hoạt đó để vào đúng hồ sơ trung tâm đã nhập.</small></span>
                     </label>
                   </div>
                   {touched && errors.before && <p className="field-error">{errors.before}</p>}
@@ -317,8 +317,8 @@ export function JoinClassPage({ token }: { token: string }) {
 
               {before === "yes" && !data.hasProfileHere ? (
                 <Notice tone="warning" title="Hãy dùng link kích hoạt riêng">
-                  Trung tâm đã có hồ sơ của bạn. Đăng ký ở đây sẽ tạo hồ sơ thứ hai. Hãy mở link kích hoạt trung tâm gửi riêng cho bạn (hoặc nhờ trung tâm gửi lại);
-                  sau khi kích hoạt, trung tâm có thể thêm bạn vào lớp này.
+                  Trung tâm đã nhập sẵn hồ sơ của bạn, nên vào lớp ở đây sẽ tạo thêm một hồ sơ trùng. Hãy mở link kích hoạt trung tâm gửi riêng cho bạn; không tìm thấy link thì hỏi trung tâm gửi lại.
+                  Sau khi kích hoạt, trung tâm có thể thêm bạn vào lớp này. Nếu bạn chưa từng nhận link nào như vậy, hãy chọn “Chưa”.
                 </Notice>
               ) : (
                 <>
