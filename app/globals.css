@@ -1677,6 +1677,12 @@ a.side-nav-item:hover svg { transform: translateX(2px); }
 .entry-dialog-facts dt { color: var(--muted); }
 .entry-dialog-facts dd { margin: 0; }
 .entry-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* The main action sits in the footer like any button; the wrapper only closes this dialog when it is used. */
+.entry-dialog-main { display: contents; }
+.entry-dialog-note { margin: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-2); font-size: var(--text-sm); }
+.entry-dialog-note.is-info { border-color: var(--info-line, var(--line)); background: var(--info-bg, var(--surface-2)); color: var(--info, var(--text-2)); }
+.entry-dialog-note.is-success { border-color: var(--success-line, var(--line)); background: var(--success-bg, var(--surface-2)); color: var(--success, var(--text-2)); }
+.entry-dialog-note.is-warning { border-color: var(--warning-line, var(--line)); background: var(--warning-bg, var(--surface-2)); color: var(--warning, var(--text-2)); }
 @media (max-width: 520px) {
   .personal-week-nav .segmented { display: flex; width: 100%; }
   .personal-week-nav .segmented button { flex: 1; }

@@ -38,12 +38,14 @@ export function useCenterColors(schedule: MySchedule | undefined) {
  * `gridViewKey` is given) one week as an hour grid, the choice remembered under that key. Each center has a colour
  * dot and its name; clashes, moves, cancellations and makeups are labelled in words, not colour alone.
  */
-export function PersonalSchedule({ title, description, role, actions, linkFor, onLoaded, reloadToken = 0, gridViewKey }: {
+export function PersonalSchedule({ title, description, role, actions, detail, linkFor, onLoaded, reloadToken = 0, gridViewKey }: {
   title: string;
   description?: ReactNode;
   /** Show only one role's entries (e.g. teaching inside a center); both by default. */
   role?: "Student" | "Teacher";
   actions?: (entry: MyScheduleEntry, now: number) => ReactNode;
+  /** The grid's session dialog: a main action for its footer and a line explaining what can be done. Replaces `actions` there. */
+  detail?: (entry: MyScheduleEntry, now: number) => EntryDetail;
   linkFor?: (entry: MyScheduleEntry) => string | null;
   onLoaded?: (schedule: MySchedule) => void;
   reloadToken?: number;
@@ -136,7 +138,7 @@ export function PersonalSchedule({ title, description, role, actions, linkFor, o
       )}
       {opened && (
         <EntryDialog entry={opened} color={colors.get(opened.centerId)} showRole={mixedRoles} href={linkFor?.(opened) ?? null}
-          actions={actions?.(opened, now)} onClose={() => setOpened(null)} />
+          actions={detail ? undefined : actions?.(opened, now)} detail={detail?.(opened, now)} onClose={() => setOpened(null)} />
       )}
     </Panel>
   );
@@ -240,13 +242,22 @@ function EntryBlock({ item, color, showRole, onOpen }: { item: Placed<MySchedule
   );
 }
 
+export interface EntryDetail {
+  /** The main action, shown in the dialog footer; it usually opens its own dialog, so this one closes when it is used. */
+  action?: ReactNode;
+  /** Why the action is (not) offered, e.g. "the session has started, so it is too late to ask for leave". */
+  note?: ReactNode;
+  noteTone?: "info" | "success" | "warning" | "neutral";
+}
+
 /** One session from the grid: everything the list row shows, plus the same actions (e.g. "Xin vắng"). */
-function EntryDialog({ entry, color, showRole, href, actions, onClose }: {
+function EntryDialog({ entry, color, showRole, href, actions, detail, onClose }: {
   entry: MyScheduleEntry;
   color?: string;
   showRole: boolean;
   href: string | null;
   actions?: ReactNode;
+  detail?: EntryDetail;
   onClose: () => void;
 }) {
   const name = entry.className ?? "Lớp";
@@ -255,7 +266,12 @@ function EntryDialog({ entry, color, showRole, href, actions, onClose }: {
   return (
     <Dialog open size="sm" title={name} description={`${formatWeekday(entry.startUtc)} ${formatDayMonth(entry.startUtc)} · ${formatTimeRange(entry.startUtc, entry.endUtc)}`}
       onClose={onClose}
-      footer={<Button onClick={onClose}>Đóng</Button>}>
+      footer={
+        <>
+          <Button onClick={onClose}>Đóng</Button>
+          {detail?.action && <span className="entry-dialog-main" onClick={onClose}>{detail.action}</span>}
+        </>
+      }>
       {flags.length > 0 && <p className="entry-tags entry-dialog-tags">{flags.map((flag) => <Badge key={flag.label} tone={flag.tone}>{flag.label}</Badge>)}</p>}
       <dl className="entry-dialog-facts">
         <dt>Trung tâm</dt><dd><span className="center-dot" style={{ background: color }} aria-hidden="true" />{entry.centerName ?? "—"}</dd>
@@ -266,6 +282,7 @@ function EntryDialog({ entry, color, showRole, href, actions, onClose }: {
         )}
         {inactive && entry.statusReason && <><dt>Lý do</dt><dd>{entry.statusReason}</dd></>}
       </dl>
+      {detail?.note && <p className={`entry-dialog-note is-${detail.noteTone ?? "neutral"}`}>{detail.note}</p>}
       {(actions || href) && (
         // An action usually opens its own dialog (e.g. "Xin vắng"), so this one steps aside once it is used.
         <div className="entry-dialog-actions" onClick={onClose}>

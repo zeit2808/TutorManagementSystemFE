@@ -2,13 +2,13 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BellRing, Check, ClipboardList, Inbox, Search, Send, Undo2 } from "lucide-react";
+import { ArrowRight, BellRing, Check, ClipboardList, Inbox, Search, Send, Undo2, UserX } from "lucide-react";
 import { academicsApi, type MyNotice, type MyScheduleEntry, type StudentRequest, type StudentRequestKind } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
 import { formatDateTime, formatSlot, formatStartLabel } from "@/lib/format";
 import { changeKindLabels, requestKindLabels, requestStatus } from "@/lib/labels";
 import { Badge, Button, Dialog, EmptyState, ErrorNotice, Field, Notice, PageHeader, Pagination, Panel, SkeletonRows, ButtonLink } from "@/components/ui/primitives";
-import { PersonalSchedule } from "@/components/schedule/personal-schedule";
+import { PersonalSchedule, type EntryDetail } from "@/components/schedule/personal-schedule";
 import { TuitionReminderNotice } from "./my-tuition";
 
 interface RequestTarget {
@@ -32,11 +32,31 @@ export function StudentDashboard({ joinedClass }: { joinedClass?: string } = {})
   const [reloadToken, setReloadToken] = useState(0);
   const refresh = () => setReloadToken((value) => value + 1);
 
-  function excuse(entry: MyScheduleEntry) {
+  function excuse(entry: MyScheduleEntry, kind: StudentRequestKind = "ExcusedAbsence") {
     setRequest({
       centerId: entry.centerId, centerName: entry.centerName, classId: entry.classId, className: entry.className,
-      sessionId: entry.sessionId, sessionStartUtc: entry.startUtc, sessionEndUtc: entry.endUtc, canExcuse: true, kind: "ExcusedAbsence",
+      sessionId: entry.sessionId, sessionStartUtc: entry.startUtc, sessionEndUtc: entry.endUtc,
+      canExcuse: kind === "ExcusedAbsence", kind,
     });
+  }
+
+  /** The grid's session dialog: "Xin vắng" as its main action while that is still possible, otherwise why not. */
+  function detail(entry: MyScheduleEntry, now: number): EntryDetail {
+    if (entry.role !== "Student") return {};
+    if (entry.absenceRequestStatus === "Approved")
+      return { note: "Trung tâm đã cho bạn vắng có phép buổi này; phiếu điểm danh ghi “Vắng có phép”.", noteTone: "success" };
+    if (entry.absenceRequestStatus === "Pending")
+      return { note: "Bạn đã xin vắng buổi này, đang chờ trung tâm duyệt. Có thể rút lại ở mục “Yêu cầu của tôi”.", noteTone: "warning" };
+    const makeup = <Button variant="primary" icon={<Undo2 aria-hidden="true" />} onClick={() => excuse(entry, "Makeup")}>Xin học bù</Button>;
+    if (entry.status !== "Scheduled")
+      return { action: makeup, note: "Buổi này không học nên không cần xin vắng. Bạn có thể xin trung tâm xếp buổi học bù.", noteTone: "info" };
+    if (new Date(entry.startUtc).getTime() <= now)
+      return { action: makeup, note: "Buổi đã bắt đầu nên không xin vắng được nữa. Nếu bạn đã nghỉ, có thể xin học bù.", noteTone: "neutral" };
+    return {
+      action: <Button variant="primary" icon={<UserX aria-hidden="true" />} onClick={() => excuse(entry)}>Xin vắng</Button>,
+      note: "Gửi trước giờ học. Khi trung tâm duyệt, phiếu điểm danh tự ghi “Vắng có phép”.",
+      noteTone: "info",
+    };
   }
 
   return (
@@ -58,6 +78,7 @@ export function StudentDashboard({ joinedClass }: { joinedClass?: string } = {})
           entry.role === "Student" && entry.status === "Scheduled" && !entry.absenceRequestStatus && new Date(entry.startUtc).getTime() > now
             ? <Button size="sm" variant="ghost" onClick={() => excuse(entry)}>Xin vắng</Button>
             : null}
+        detail={detail}
       />
       <MyRequestsPanel reloadToken={reloadToken} onChanged={refresh} />
       {request && (
