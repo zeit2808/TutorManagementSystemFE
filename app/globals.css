@@ -305,6 +305,39 @@ input[type="checkbox"] { width: 16px; min-height: 16px; height: 16px; padding: 0
   .session-facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
 
+/* Session detail: secondary changes as one compact toolbar, the footer keeps only the risky and the main action. */
+.session-tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.session-footer { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.session-footer-risk, .session-footer-main { display: flex; flex-wrap: wrap; gap: 8px; }
+.session-footer-main { margin-left: auto; }
+.session-footer-risk:empty { display: none; }
+
+.session-absences { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.session-absences-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.session-absences-head h3 { display: inline-flex; align-items: center; gap: 7px; margin: 0; font-size: var(--text-md, 15px); }
+.session-absences-head h3 svg { width: 16px; height: 16px; color: var(--muted); }
+.session-absences-reload { margin-left: auto; }
+.absence-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.absence-list > li { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.absence-list > li.is-pending { border-color: var(--warning-line, var(--line-strong)); }
+.absence-main { display: grid; gap: 3px; flex: 1 1 240px; min-width: 0; }
+.absence-main p { margin: 0; }
+.absence-who { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.absence-reason { color: var(--text); overflow-wrap: anywhere; white-space: pre-line; }
+.absence-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.absence-reject { display: grid; gap: 8px; flex: 1 1 100%; }
+.absence-reject .absence-actions { justify-content: flex-end; }
+@media (max-width: 520px) {
+  /* Main action first and full width, the risky one under it; tools share the row in two columns. */
+  .session-footer { flex-direction: column-reverse; align-items: stretch; }
+  .session-footer-risk, .session-footer-main { margin-left: 0; }
+  .session-footer-risk > .btn, .session-footer-main > .btn { flex: 1 1 100%; }
+  .session-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .session-tools .btn { justify-content: center; }
+  .absence-actions { width: 100%; }
+  .absence-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+
 .toggle { display: inline-flex; align-items: center; gap: 9px; color: var(--text-2); font-size: var(--text-sm); cursor: pointer; user-select: none; }
 .toggle input { position: absolute; opacity: 0; pointer-events: none; }
 .toggle-track { position: relative; width: 34px; height: 20px; border-radius: 999px; background: var(--toggle-off); transition: background 150ms ease; }

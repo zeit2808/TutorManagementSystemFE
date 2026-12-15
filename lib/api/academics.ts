@@ -518,7 +518,7 @@ export const academicsApi = {
   },
   listStudentRequests(
     centerId: Guid,
-    query: PageQuery & { status?: StudentRequestStatus; kind?: StudentRequestKind; classId?: Guid } = {},
+    query: PageQuery & { status?: StudentRequestStatus; kind?: StudentRequestKind; classId?: Guid; sessionId?: Guid } = {},
   ) {
     return apiRequest<TeachingPage<StudentRequest>>(`/centers/${centerId}/student-requests`, { query });
   },
