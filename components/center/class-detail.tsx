@@ -12,6 +12,7 @@ import { ConflictConfirmDialog, scheduleCheckFrom } from "@/components/ui/confli
 import { ClassEditor } from "./classes";
 import { useCenter } from "./center-frame";
 import { ClassInvitesPanel } from "./student-access";
+import { ClassAttendancePanel } from "./class-attendance";
 
 type EnrollmentFilter = "active" | "withdrawn" | "all";
 
@@ -181,6 +182,7 @@ export function ClassDetail({ classId }: { classId: string }) {
         </Panel>
         {canManage && <ClassInvitesPanel teachingClass={teachingClass} />}
       </div>
+      {canManage && <ClassAttendancePanel centerId={centerId} classId={classId} />}
 
       {editing && detail.data && (
         <ClassEditor
