@@ -31,6 +31,7 @@ import { useCenter } from "./center-frame";
 import { ScheduleTabs } from "./schedule-tabs";
 import { DropRescheduleDialog, ScheduleWeekGrid, type DropRequest } from "./schedule-grid";
 import { ImpactSummary } from "./session-impact";
+import { SessionAbsenceRequests } from "./session-absences";
 
 type ScheduleView = "list" | "grid";
 const VIEW_KEY = "schedule.view";
@@ -393,6 +394,8 @@ function SessionDetailDialog({ session, weekSessions, lookups, centerId, canMana
   const makeupOf = session.makeupForSessionId ? weekSessions.find((item) => item.id === session.makeupForSessionId) : undefined;
   const hasHistory = session.version > 0 || !session.isActive || Boolean(session.makeupForSessionId);
   const attendanceHref = `/centers/${centerId}/attendance?session=${session.id}`;
+  // Room/teacher can change until the session ends; the time only before it starts.
+  const canEdit = canManage && session.isActive && endMs > now;
 
   const state = notHeld
     ? { label: "Không diễn ra", tone: "warning" as const }
@@ -412,20 +415,21 @@ function SessionDetailDialog({ session, weekSessions, lookups, centerId, canMana
       description={`${formatWeekday(session.startUtc)} ${formatDate(session.startUtc)} · ${formatTimeRange(session.startUtc, session.endUtc)}`}
       onClose={onClose}
       footer={
-        <>
-          {hasHistory && <Button variant="ghost" icon={<History aria-hidden="true" />} onClick={onHistory}>Lịch sử</Button>}
-          {canManage && session.isActive && endMs > now && <Button variant="ghost" icon={<ArrowLeftRight aria-hidden="true" />} onClick={onReassign}>Đổi phòng/GV</Button>}
-          {canManage && session.isActive && (started
-            ? <Button variant="ghost" icon={<Ban aria-hidden="true" />} onClick={onNotHeld}>Không diễn ra</Button>
-            : <>
-                <Button variant="ghost" icon={<XCircle aria-hidden="true" />} onClick={onCancel}>Hủy buổi</Button>
-                <Button icon={<MoveRight aria-hidden="true" />} onClick={onReschedule}>Dời lịch</Button>
-              </>)}
-          {canManage && !session.isActive && !hasMakeup && <Button icon={<Undo2 aria-hidden="true" />} onClick={onMakeup}>Xếp buổi bù</Button>}
-          {session.isActive
-            ? <ButtonLink variant="primary" href={attendanceHref} icon={<ClipboardCheck aria-hidden="true" />}>{started ? "Điểm danh" : "Mở phiên điểm danh"}</ButtonLink>
-            : <Button onClick={onClose}>Đóng</Button>}
-        </>
+        // The risky action on the left, apart from the main one on the right; narrow screens stack them with the main
+        // action on top. Everyday changes (room/teacher, time, history) sit in the toolbar inside the body.
+        <div className="session-footer">
+          <div className="session-footer-risk">
+            {canManage && session.isActive && !started && <Button variant="danger" icon={<XCircle aria-hidden="true" />} onClick={onCancel}>Hủy buổi</Button>}
+            {canManage && session.isActive && started && <Button variant="danger" icon={<Ban aria-hidden="true" />} onClick={onNotHeld}>Không diễn ra</Button>}
+          </div>
+          <div className="session-footer-main">
+            {session.isActive
+              ? <ButtonLink variant="primary" href={attendanceHref} icon={<ClipboardCheck aria-hidden="true" />}>{started ? "Điểm danh" : "Mở phiên điểm danh"}</ButtonLink>
+              : canManage && !hasMakeup
+                ? <Button variant="primary" icon={<Undo2 aria-hidden="true" />} onClick={onMakeup}>Xếp buổi bù</Button>
+                : <Button onClick={onClose}>Đóng</Button>}
+          </div>
+        </div>
       }
     >
       <div className="session-detail-tags">
@@ -447,6 +451,14 @@ function SessionDetailDialog({ session, weekSessions, lookups, centerId, canMana
         {teachingClass && <div><dt><UsersRound aria-hidden="true" />Sĩ số</dt><dd>{teachingClass.enrolledCount}/{teachingClass.maxStudents} học sinh</dd></div>}
       </dl>
 
+      {(canEdit || hasHistory) && (
+        <div className="session-tools" role="group" aria-label="Thao tác khác với buổi học">
+          {canEdit && <Button size="sm" variant="ghost" icon={<ArrowLeftRight aria-hidden="true" />} onClick={onReassign}>Đổi phòng/GV</Button>}
+          {canEdit && !started && <Button size="sm" variant="ghost" icon={<MoveRight aria-hidden="true" />} onClick={onReschedule}>Dời lịch</Button>}
+          {hasHistory && <Button size="sm" variant="ghost" icon={<History aria-hidden="true" />} onClick={onHistory}>Lịch sử thay đổi</Button>}
+        </div>
+      )}
+
       {session.isActive && session.previousStartUtc && session.previousEndUtc && (
         <Notice tone="info" title={`Đã dời từ ${formatSlot(session.previousStartUtc, session.previousEndUtc)}`}>
           {session.rescheduleReason && <p>Lý do: {session.rescheduleReason}</p>}
@@ -464,6 +476,9 @@ function SessionDetailDialog({ session, weekSessions, lookups, centerId, canMana
       {session.isActive && !started && (
         <p className="cell-note">Buổi chưa bắt đầu — có thể điểm danh từ {formatDateTime(session.startUtc)}.</p>
       )}
+
+      {/* Reviewing requests is for owners and managers (the API refuses teachers), as on "Phản hồi học sinh". */}
+      {canManage && <SessionAbsenceRequests centerId={centerId} session={session} />}
     </Dialog>
   );
 }
