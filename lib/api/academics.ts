@@ -21,6 +21,7 @@ import type {
   Enrollment,
   Guid,
   IsoDate,
+  ClassAttendanceSummary,
   IsoDateTime,
   LocalTime,
   MyNoticePage,
@@ -160,6 +161,10 @@ export const academicsApi = {
       `/centers/${centerId}/classes/${classId}/enrollments`,
       { query },
     );
+  },
+  /** Owners and managers: each student's attendance in the class from submitted sheets; sessions start in [fromUtc, toUtc). */
+  classAttendanceSummary(centerId: Guid, classId: Guid, range: { fromUtc?: IsoDateTime; toUtc?: IsoDateTime } = {}) {
+    return apiRequest<ClassAttendanceSummary>(`/centers/${centerId}/classes/${classId}/attendance-summary`, { query: range });
   },
   /** B5: 409 student_schedule_conflict carries a ScheduleCheck in ApiError.data; resend with acknowledgeConflicts. */
   enrollStudent(centerId: Guid, classId: Guid, studentId: Guid, acknowledgeConflicts = false) {

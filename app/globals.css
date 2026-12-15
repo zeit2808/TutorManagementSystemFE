@@ -583,6 +583,7 @@ a.side-nav-item { position: relative; isolation: isolate; overflow: hidden; }
 /* ───────────────────────── Detail layouts ───────────────────────── */
 .detail-grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr); gap: 18px; align-items: start; }
 .detail-grid-wide { grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); }
+.attendance-summary { margin-top: 18px; }
 .inline-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
 .inline-action div { display: grid; gap: 2px; }
 .inline-action strong { font-size: var(--text-sm); }

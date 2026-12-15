@@ -258,6 +258,33 @@ export interface Enrollment {
   otherCenterConflictCount?: number | null;
 }
 
+/** One student's attendance in a class, counted from submitted sheets only. */
+export interface ClassAttendanceStudent {
+  studentId: Guid;
+  fullName: string;
+  parentPhone?: string | null;
+  /** Still in the class now. */
+  isEnrolled: boolean;
+  enrolledAtUtc: IsoDateTime;
+  withdrawnAtUtc?: IsoDateTime | null;
+  sessions: number;
+  present: number;
+  late: number;
+  excusedAbsent: number;
+  unexcusedAbsent: number;
+  /** Submitted as "Chưa điểm danh". */
+  unmarked: number;
+  lastAbsentAtUtc?: IsoDateTime | null;
+}
+
+export interface ClassAttendanceSummary {
+  classId: Guid;
+  fromUtc?: IsoDateTime | null;
+  toUtc?: IsoDateTime | null;
+  submittedSessions: number;
+  students: ClassAttendanceStudent[];
+}
+
 export interface ClassStudent {
   enrollmentId: Guid;
   studentId: Guid;
