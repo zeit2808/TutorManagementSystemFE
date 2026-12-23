@@ -11,6 +11,7 @@ import { roleLabel } from "@/lib/labels";
 import { Badge, Button, Dialog, ErrorNotice, Field } from "@/components/ui/primitives";
 import { CatalogWorkspace, type CatalogConfig } from "./catalog-workspace";
 import { useCenter } from "./center-frame";
+import { similarStudentsFrom, SimilarStudentsNotice } from "./new-student";
 import { StudentAccessActions, StudentAccountCell } from "./student-access";
 
 const PAGE_SIZE = 25;
@@ -131,8 +132,12 @@ const studentsConfig: CatalogConfig<Student> = {
     const result = await academicsApi.listStudents(centerId, { page, pageSize: PAGE_SIZE, includeArchived, search });
     return { items: result.items, total: result.totalCount, pageSize: result.pageSize };
   },
-  create: (centerId, values) =>
-    academicsApi.createStudent(centerId, { fullName: values.fullName, parentName: values.parentName, parentPhone: compactPhone(values.parentPhone) }),
+  create: (centerId, values, confirmed) =>
+    academicsApi.createStudent(centerId, { fullName: values.fullName, parentName: values.parentName, parentPhone: compactPhone(values.parentPhone), acknowledgeDuplicates: confirmed }),
+  createWarning: (error) => {
+    const items = similarStudentsFrom(error);
+    return items && <SimilarStudentsNotice items={items} />;
+  },
   update: (centerId, item, values) =>
     academicsApi.updateStudent(centerId, item.id, { fullName: values.fullName, parentName: values.parentName, parentPhone: compactPhone(values.parentPhone), expectedVersion: item.version }),
   archive: (centerId, item) => academicsApi.archiveStudent(centerId, item.id, item.version),

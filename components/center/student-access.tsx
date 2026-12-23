@@ -290,7 +290,7 @@ export function ClassInvitesPanel({ teachingClass }: { teachingClass: TeachingCl
   return (
     <Panel
       title={<span className="title-with-count"><Ticket aria-hidden="true" />Mời vào lớp bằng link</span>}
-      description="Cho học sinh MỚI: gửi link và mã vào nhóm Zalo; em đăng nhập Google, nhập mã là vào lớp ngay, không cần duyệt. Học sinh đã có hồ sơ ở trung tâm thì dùng link kích hoạt riêng."
+      description="Gửi link và mã vào nhóm Zalo: học sinh mới và học sinh cũ đã có tài khoản đều đăng nhập Google, nhập mã là vào lớp ngay. Chỉ em có hồ sơ do trung tâm tạo tay, chưa có tài khoản, mới cần link kích hoạt riêng."
       actions={<Button size="sm" variant="ghost" icon={<RefreshCcw aria-hidden="true" />} aria-label="Làm mới" onClick={() => { void invites.reload(); void joins.reload(); }} />}
     >
       <div className="panel-body stack">

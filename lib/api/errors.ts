@@ -104,8 +104,9 @@ export const errorMessages: Record<string, string> = {
   class_invite_invalid: "Link mời vào lớp không hợp lệ, đã hết hạn, bị thu hồi hoặc hết lượt. Hãy xin trung tâm link mới.",
   class_invite_locked: "Bạn đã nhập sai mã quá nhiều lần. Hãy thử lại sau 15 phút.",
   class_invite_wrong_code: "Mã lớp chưa đúng.",
+  student_possible_duplicate: "Trung tâm đã có hồ sơ trùng tên hoặc trùng số phụ huynh.",
   class_invite_use_activation_link:
-    "Bạn đã từng học ở trung tâm này: hãy dùng link kích hoạt trung tâm gửi riêng cho bạn, hoặc nhờ trung tâm gửi lại.",
+    "Trung tâm đã có hồ sơ của bạn. Hãy nhờ trung tâm gửi link kích hoạt riêng.",
   student_merge_invalid: "Chọn hai hồ sơ khác nhau, đang hoạt động, của cùng trung tâm.",
   student_merge_two_accounts: "Hai hồ sơ gắn hai tài khoản khác nhau. Gỡ tài khoản ở một hồ sơ trước khi gộp.",
   student_merge_shared_class: "Hai hồ sơ cùng đang học một lớp. Rút một bên khỏi lớp đó trước khi gộp.",

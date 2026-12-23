@@ -38,7 +38,10 @@ export interface CatalogConfig<T extends CatalogItem> {
   load: (centerId: string, page: number, includeArchived: boolean, search?: string) => Promise<{ items: T[]; total: number; pageSize: number }>;
   serverSearch?: boolean;
   searchPlaceholder?: string;
-  create: (centerId: string, values: Record<string, string>) => Promise<T>;
+  /** confirmed is true once the user chose to create despite the warning from createWarning. */
+  create: (centerId: string, values: Record<string, string>, confirmed: boolean) => Promise<T>;
+  /** Turns a refused create into a warning the user may override, or null for a real error. */
+  createWarning?: (error: unknown) => ReactNode | null;
   update: (centerId: string, item: T, values: Record<string, string>) => Promise<T>;
   archive: (centerId: string, item: T) => Promise<T>;
   reactivate: (centerId: string, item: T) => Promise<T>;
@@ -215,6 +218,7 @@ function CatalogEditor<T extends CatalogItem>({ config, editor, onClose, onSaved
   const item = editor.mode === "edit" ? editor.item : undefined;
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(config.fields.map((field) => [field.key, field.initial(item)])));
   const [touched, setTouched] = useState(false);
+  const [warning, setWarning] = useState<ReactNode | null>(null);
   const action = useAction();
 
   const errors = Object.fromEntries(config.fields.map((field) => [field.key, field.validate(values[field.key] ?? "")]));
@@ -224,8 +228,24 @@ function CatalogEditor<T extends CatalogItem>({ config, editor, onClose, onSaved
     setTouched(true);
     if (invalid) return;
     const payload = Object.fromEntries(config.fields.map((field) => [field.key, values[field.key].trim()]));
-    const saved = await action.run(() => (item ? config.update(centerId, item, payload) : config.create(centerId, payload)));
+    const saved = await action.run(async () => {
+      if (item) return config.update(centerId, item, payload);
+      try {
+        return await config.create(centerId, payload, warning !== null);
+      } catch (error) {
+        const next = config.createWarning?.(error) ?? null;
+        if (!next) throw error;
+        setWarning(next);
+        return undefined;
+      }
+    });
     if (saved) onSaved(saved, !item);
+  }
+
+  function change(key: string, value: string) {
+    setValues({ ...values, [key]: value });
+    // The warning was about the old values.
+    setWarning(null);
   }
 
   return (
@@ -238,7 +258,7 @@ function CatalogEditor<T extends CatalogItem>({ config, editor, onClose, onSaved
       footer={
         <>
           <Button onClick={onClose} disabled={action.pending}>Hủy</Button>
-          <Button type="submit" variant="primary" pending={action.pending} status={action.status}>{item ? "Lưu thay đổi" : `Thêm ${config.noun}`}</Button>
+          <Button type="submit" variant="primary" pending={action.pending} status={warning ? undefined : action.status}>{item ? "Lưu thay đổi" : warning ? "Vẫn tạo mới" : `Thêm ${config.noun}`}</Button>
         </>
       }
     >
@@ -248,14 +268,14 @@ function CatalogEditor<T extends CatalogItem>({ config, editor, onClose, onSaved
             <Field key={field.key} label={field.label} required={field.required} hint={field.hint} error={touched ? errors[field.key] : null} className={field.multiline ? "span-2" : undefined}>
               {(id, describedBy) =>
                 field.multiline ? (
-                  <textarea id={id} aria-describedby={describedBy} rows={3} maxLength={field.maxLength} value={values[field.key]} onChange={(event) => setValues({ ...values, [field.key]: event.target.value })} />
+                  <textarea id={id} aria-describedby={describedBy} rows={3} maxLength={field.maxLength} value={values[field.key]} onChange={(event) => change(field.key, event.target.value)} />
                 ) : (
                   <input
                     id={id}
                     aria-describedby={describedBy}
                     value={values[field.key]}
                     maxLength={field.maxLength}
-                    onChange={(event) => setValues({ ...values, [field.key]: event.target.value })}
+                    onChange={(event) => change(field.key, event.target.value)}
                   />
                 )
               }
@@ -263,6 +283,7 @@ function CatalogEditor<T extends CatalogItem>({ config, editor, onClose, onSaved
           );
         })}
       </div>
+      {warning}
       <ErrorNotice error={action.error} onReload={onStale} />
     </Dialog>
   );
