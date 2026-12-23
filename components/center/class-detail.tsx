@@ -12,6 +12,7 @@ import { ConflictConfirmDialog, scheduleCheckFrom } from "@/components/ui/confli
 import { ClassEditor } from "./classes";
 import { useCenter } from "./center-frame";
 import { ClassInvitesPanel } from "./student-access";
+import { NewStudentDialog } from "./new-student";
 import { ClassAttendancePanel } from "./class-attendance";
 
 type EnrollmentFilter = "active" | "withdrawn" | "all";
@@ -23,6 +24,7 @@ export function ClassDetail({ classId }: { classId: string }) {
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState<"archive" | "reactivate" | null>(null);
   const [enrolling, setEnrolling] = useState(false);
+  const [addingNew, setAddingNew] = useState(false);
   const [withdrawing, setWithdrawing] = useState<ClassStudent | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const registration = useAction();
@@ -146,7 +148,12 @@ export function ClassDetail({ classId }: { classId: string }) {
           actions={
             <>
               <Segmented label="Lọc ghi danh" value={filter} onChange={(value) => { setFilter(value); setPage(1); }} options={[{ value: "active", label: "Đang học" }, { value: "withdrawn", label: "Đã rút" }, { value: "all", label: "Tất cả" }]} />
-              {canManage && teachingClass.isActive && <Button variant="primary" size="sm" icon={<UserPlus aria-hidden="true" />} disabled={full} onClick={() => setEnrolling(true)}>Ghi danh</Button>}
+              {canManage && teachingClass.isActive && (
+                <>
+                  <Button size="sm" icon={<UserPlus aria-hidden="true" />} disabled={full} onClick={() => setAddingNew(true)}>Thêm học sinh mới</Button>
+                  <Button variant="primary" size="sm" icon={<UserPlus aria-hidden="true" />} disabled={full} onClick={() => setEnrolling(true)}>Ghi danh</Button>
+                </>
+              )}
             </>
           }
         >
@@ -237,6 +244,18 @@ export function ClassDetail({ classId }: { classId: string }) {
       >
         {withdrawing && <p><strong>{withdrawing.fullName}</strong> rời lớp ngay bây giờ: không còn trong danh sách điểm danh của các buổi bắt đầu sau thời điểm này. Các buổi đã học và lịch sử ghi danh được giữ lại.</p>}
       </ReasonDialog>
+
+      {addingNew && (
+        <NewStudentDialog
+          teachingClass={teachingClass}
+          onClose={() => setAddingNew(false)}
+          onEnrolled={(fullName) => {
+            setNotice(`Đã ghi danh ${fullName}.`);
+            void detail.reload();
+            void enrollments.reload();
+          }}
+        />
+      )}
 
       {enrolling && (
         <EnrollDialog

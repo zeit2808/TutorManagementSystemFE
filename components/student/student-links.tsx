@@ -2,16 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarDays, CheckCircle2, CircleUserRound, GraduationCap, Home, LoaderCircle, LogOut, UserRoundX } from "lucide-react";
-import { academicsApi, ApiError, type ScheduleCheck, type WeeklySlot } from "@/lib/api";
+import { CalendarDays, CheckCircle2, CircleUserRound, GraduationCap, Home, LoaderCircle, LogOut, MessageCircle, Phone, UserRoundX } from "lucide-react";
+import { academicsApi, ApiError, type ActivationHelp, type ScheduleCheck, type WeeklySlot } from "@/lib/api";
 import { useAccount } from "@/lib/auth/account";
 import { useSessionUser } from "@/lib/auth/session";
 import { useLogout } from "@/lib/auth/use-logout";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatPhone } from "@/lib/format";
 import { validateName, validateVietnamMobile } from "@/lib/validation";
 import { Badge, Button, ButtonLink, ErrorNotice, Field, KeyValue, Notice } from "@/components/ui/primitives";
 import { ConflictList, scheduleCheckFrom } from "@/components/ui/conflict-dialog";
+import { CopyButton } from "@/components/center/student-access";
 
 const WEEKDAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const WEEKDAY_NUMBERS: Record<string, string> = {
@@ -212,6 +213,25 @@ export function ActivationPage({ token }: { token: string }) {
 
 // ---------------- /join/[token] ----------------
 
+/** The student's details match a hand-made profile: how to get its activation link from the center. */
+function ActivationHelpNotice({ help, fullName }: { help: ActivationHelp; fullName: string }) {
+  const digits = help.contactPhone?.replace(/\D/g, "").replace(/^84/, "0");
+  return (
+    <Notice tone="warning" title={`${help.centerName} đã có hồ sơ của bạn`}>
+      <p>Hãy nhờ trung tâm gửi link kích hoạt riêng để vào đúng hồ sơ đó. Kích hoạt xong mà chưa thấy lớp trong lịch thì mở lại link này. Nếu trung tâm nhầm bạn với người trùng tên, trung tâm cũng sẽ giúp bạn vào lớp.</p>
+      <div className="copy-row notice-inline-action">
+        {digits && (
+          <>
+            <a className="btn btn-secondary btn-sm" href={`https://zalo.me/${digits}`} target="_blank" rel="noreferrer"><MessageCircle aria-hidden="true" />Nhắn Zalo</a>
+            <a className="btn btn-secondary btn-sm" href={`tel:${digits}`}><Phone aria-hidden="true" />Gọi {formatPhone(help.contactPhone)}</a>
+          </>
+        )}
+        <CopyButton text={`Em là ${fullName}, muốn vào lớp ${help.className}. Nhờ trung tâm gửi link kích hoạt giúp em ạ.`} label="Chép tin nhắn mẫu" />
+      </div>
+    </Notice>
+  );
+}
+
 export function JoinClassPage({ token }: { token: string }) {
   const gate = useStudentGate();
   const router = useRouter();
@@ -221,9 +241,9 @@ export function JoinClassPage({ token }: { token: string }) {
   const [fullName, setFullName] = useState("");
   const [parentName, setParentName] = useState("");
   const [parentPhone, setParentPhone] = useState("");
-  const [before, setBefore] = useState<"" | "yes" | "no">("");
   const [touched, setTouched] = useState(false);
   const [clash, setClash] = useState<ScheduleCheck | null>(null);
+  const [help, setHelp] = useState<ActivationHelp | null>(null);
 
   if (!gate.ready) return <Waiting text="Đang kiểm tra đăng nhập…" />;
   if (!gate.isStudent) return <StaffAccountNotice />;
@@ -232,7 +252,6 @@ export function JoinClassPage({ token }: { token: string }) {
   const needsProfile = Boolean(data && !data.hasProfileHere);
   const errors = {
     code: code.trim().length === 6 ? null : "Nhập đủ 6 ký tự mã lớp.",
-    before: needsProfile && !before ? "Hãy trả lời câu hỏi này." : null,
     fullName: needsProfile ? validateName(fullName, "Họ và tên") : null,
     parentName: needsProfile ? validateName(parentName, "Tên phụ huynh") : null,
     parentPhone: needsProfile ? validateVietnamMobile(parentPhone, true) : null,
@@ -241,7 +260,8 @@ export function JoinClassPage({ token }: { token: string }) {
 
   async function join(acknowledgeConflicts = false) {
     setTouched(true);
-    if (invalid || before === "yes") return;
+    if (invalid) return;
+    setHelp(null);
     let blocked: ScheduleCheck | null = null;
     const result = await action.run(async () => {
       try {
@@ -250,12 +270,16 @@ export function JoinClassPage({ token }: { token: string }) {
           fullName: needsProfile ? fullName : null,
           parentName: needsProfile ? parentName : null,
           parentPhone: needsProfile ? parentPhone.replace(/[\s.()-]/g, "") : null,
-          studiedHereBefore: false,
           acknowledgeConflicts,
         });
       } catch (error) {
         blocked = scheduleCheckFrom(error);
         if (blocked) return undefined;
+        // The center made a profile for this student by hand: only its activation link may claim it.
+        if (error instanceof ApiError && error.hasCode("class_invite_use_activation_link") && error.data) {
+          setHelp(error.data as ActivationHelp);
+          return undefined;
+        }
         throw error;
       }
     });
@@ -296,56 +320,33 @@ export function JoinClassPage({ token }: { token: string }) {
               {data.hasProfileHere ? (
                 <Notice tone="info">Bạn đã có hồ sơ <strong>{data.profileName}</strong> ở trung tâm này; lớp mới sẽ được thêm vào đúng hồ sơ đó.</Notice>
               ) : (
-                <fieldset className="choice-group" aria-describedby="studied-before-hint">
-                  <legend className="field-label">Bạn đã từng học ở {data.centerName} chưa?</legend>
-                  <p id="studied-before-hint" className="field-hint">
-                    Nếu trung tâm đã có hồ sơ của bạn (kể cả khi đã nghỉ học), hãy chọn “Rồi” để không bị tạo trùng hồ sơ.
-                  </p>
-                  <div className="choice-options">
-                    <label className={`choice-card${before === "no" ? " is-selected" : ""}`}>
-                      <input type="radio" name="before" checked={before === "no"} onChange={() => setBefore("no")} />
-                      <span>Chưa, tôi là học sinh mới<small>Trung tâm sẽ tạo hồ sơ học sinh mới cho bạn.</small></span>
-                    </label>
-                    <label className={`choice-card${before === "yes" ? " is-selected" : ""}`}>
-                      <input type="radio" name="before" checked={before === "yes"} onChange={() => setBefore("yes")} />
-                      <span>Rồi, tôi đã học ở đây<small>Dùng link kích hoạt trung tâm gửi riêng để vào đúng hồ sơ cũ.</small></span>
-                    </label>
-                  </div>
-                  {touched && errors.before && <p className="field-error">{errors.before}</p>}
-                </fieldset>
+                <p className="field-hint">Trung tâm đã gửi riêng cho bạn link kích hoạt? Hãy mở link đó trước, rồi quay lại đây nếu cần.</p>
               )}
 
-              {before === "yes" && !data.hasProfileHere ? (
-                <Notice tone="warning" title="Hãy dùng link kích hoạt riêng">
-                  Trung tâm đã có hồ sơ của bạn. Đăng ký ở đây sẽ tạo hồ sơ thứ hai. Hãy mở link kích hoạt trung tâm gửi riêng cho bạn (hoặc nhờ trung tâm gửi lại);
-                  sau khi kích hoạt, trung tâm có thể thêm bạn vào lớp này.
-                </Notice>
-              ) : (
+              <Field label="Mã lớp" required error={touched ? errors.code : null} hint="6 ký tự trung tâm gửi kèm link.">
+                {(id, describedBy) => <input id={id} aria-describedby={describedBy} value={code} maxLength={8} autoComplete="off" className="code-input" onChange={(event) => setCode(event.target.value.toUpperCase())} />}
+              </Field>
+              {needsProfile && (
                 <>
-                  <Field label="Mã lớp" required error={touched ? errors.code : null} hint="6 ký tự trung tâm gửi kèm link.">
-                    {(id, describedBy) => <input id={id} aria-describedby={describedBy} value={code} maxLength={8} autoComplete="off" className="code-input" onChange={(event) => setCode(event.target.value.toUpperCase())} />}
+                  <Field label="Họ và tên học sinh" required error={touched ? errors.fullName : null}>
+                    {(id) => <input id={id} value={fullName} maxLength={100} onChange={(event) => setFullName(event.target.value)} />}
                   </Field>
-                  {needsProfile && before === "no" && (
-                    <>
-                      <Field label="Họ và tên học sinh" required error={touched ? errors.fullName : null}>
-                        {(id) => <input id={id} value={fullName} maxLength={100} onChange={(event) => setFullName(event.target.value)} />}
-                      </Field>
-                      <div className="settings-pair">
-                        <Field label="Tên phụ huynh" required error={touched ? errors.parentName : null}>
-                          {(id) => <input id={id} value={parentName} maxLength={100} onChange={(event) => setParentName(event.target.value)} />}
-                        </Field>
-                        <Field label="Số điện thoại phụ huynh" required error={touched ? errors.parentPhone : null}>
-                          {(id) => <input id={id} value={parentPhone} inputMode="tel" maxLength={20} onChange={(event) => setParentPhone(event.target.value)} />}
-                        </Field>
-                      </div>
-                    </>
-                  )}
-                  <ErrorNotice error={action.error} onDismiss={action.clearError} />
-                  <Button type="submit" variant="primary" pending={action.pending} status={action.status} disabled={data.seatsLeft <= 0}>Vào lớp</Button>
+                  <div className="settings-pair">
+                    <Field label="Tên phụ huynh" required error={touched ? errors.parentName : null}>
+                      {(id) => <input id={id} value={parentName} maxLength={100} onChange={(event) => setParentName(event.target.value)} />}
+                    </Field>
+                    <Field label="Số điện thoại phụ huynh" required error={touched ? errors.parentPhone : null}>
+                      {(id) => <input id={id} value={parentPhone} inputMode="tel" maxLength={20} onChange={(event) => setParentPhone(event.target.value)} />}
+                    </Field>
+                  </div>
                 </>
               )}
+              <ErrorNotice error={action.error} onDismiss={action.clearError} />
+              <Button type="submit" variant="primary" pending={action.pending} status={help || clash ? undefined : action.status} disabled={data.seatsLeft <= 0}>Vào lớp</Button>
             </form>
           )}
+
+          {help && <ActivationHelpNotice help={help} fullName={fullName.trim()} />}
 
           {clash && (
             <div className="stack">

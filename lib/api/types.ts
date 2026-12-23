@@ -1416,3 +1416,23 @@ export interface ApproveCenterApplicationResult {
   invitationProblemCode?: string | null;
   invitationProblem?: string | null;
 }
+
+/** Sent with 409 student_possible_duplicate: existing profiles with the same name or parent phone. */
+export interface SimilarStudent {
+  id: Guid;
+  code: string;
+  fullName: string;
+  parentName: string | null;
+  parentPhone: string | null;
+  hasAccount: boolean;
+  isActive: boolean;
+  samePhone: boolean;
+  classNames: string[];
+}
+
+/** Sent with 422 class_invite_use_activation_link: whom to ask for the activation link. */
+export interface ActivationHelp {
+  centerName: string;
+  contactPhone: string | null;
+  className: string;
+}
