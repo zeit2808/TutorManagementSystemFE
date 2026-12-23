@@ -140,8 +140,8 @@ export interface Student {
   duplicateCandidateId?: Guid | null;
   duplicateCandidateCode?: string | null;
   duplicateCandidateName?: string | null;
-  /** SameName = only the names match (a hint); SameAccount = proved by an activation link. */
-  duplicateReason?: "SameName" | "SameAccount" | null;
+  /** SameName / SamePhone = only the name or the parent phone matches (hints); SameAccount = proved by an activation link. */
+  duplicateReason?: "SameName" | "SamePhone" | "SameAccount" | null;
   /** The latest activation link of a profile without a login. */
   activation?: ActivationStatus | null;
 }

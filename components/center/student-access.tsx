@@ -59,7 +59,7 @@ export function StudentAccountCell({ item }: { item: Student }) {
       )}
       {item.duplicateCandidateId && (
         <Badge tone={item.duplicateReason === "SameAccount" ? "danger" : "warning"}>
-          {item.duplicateReason === "SameAccount" ? "Cùng một học sinh với " : "Có thể trùng "}
+          {item.duplicateReason === "SameAccount" ? "Cùng một học sinh với " : item.duplicateReason === "SamePhone" ? "Trùng SĐT phụ huynh với " : "Có thể trùng "}
           {item.duplicateCandidateName ?? ""}
         </Badge>
       )}
@@ -228,7 +228,9 @@ function MergeDialog({ student, onClose, onDone }: { student: Student; onClose: 
       title="Hai hồ sơ có phải cùng một học sinh?"
       description={student.duplicateReason === "SameAccount"
         ? "Người giữ link kích hoạt của một hồ sơ đang đăng nhập bằng tài khoản của hồ sơ kia — gần như chắc chắn là một em. Hãy kiểm tra tên trước khi gộp (anh chị em dùng chung Gmail cũng gây ra tình huống này)."
-        : "Chỉ trùng tên. Hãy kiểm tra phụ huynh và lớp học trước khi gộp."}
+        : student.duplicateReason === "SamePhone"
+          ? "Trùng số phụ huynh nhưng khác tên: thường là anh chị em, cũng có thể em gõ sai tên. Hãy hỏi lại gia đình trước khi gộp."
+          : "Chỉ trùng tên. Hãy kiểm tra phụ huynh và lớp học trước khi gộp."}
       onClose={onClose}
       footer={
         <>
