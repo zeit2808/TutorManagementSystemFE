@@ -3,6 +3,7 @@ import type {
   BankTransfer,
   BankTransferFilter,
   ChargeFilter,
+  ClassFeePreview,
   ClassFeeRow,
   DiscountKind,
   FinanceSettings,
@@ -48,8 +49,12 @@ export const financeApi = {
   classFees(centerId: Guid) {
     return apiRequest<ClassFeeRow[]>(`/centers/${centerId}/tuition/classes`);
   },
-  setClassFee(centerId: Guid, classId: Guid, monthlyFee: number) {
-    return apiRequest<ClassFeeRow>(`/centers/${centerId}/classes/${classId}/fee`, { method: "PUT", body: { monthlyFee } });
+  setClassFee(centerId: Guid, classId: Guid, input: { monthlyFee: number; correctCurrentCycle: boolean }) {
+    return apiRequest<ClassFeeRow>(`/centers/${centerId}/classes/${classId}/fee`, { method: "PUT", body: input });
+  },
+  /** Who would be billed how much, without saving anything. */
+  previewClassFee(centerId: Guid, classId: Guid, input: { monthlyFee: number; correctCurrentCycle: boolean }) {
+    return apiRequest<ClassFeePreview>(`/centers/${centerId}/classes/${classId}/fee/preview`, { method: "POST", body: input });
   },
   charges(centerId: Guid, query: { status?: ChargeFilter; classId?: Guid; studentId?: Guid; search?: string; page?: number; pageSize?: number } = {}) {
     return apiRequest<TuitionPage<TuitionCharge>>(`/centers/${centerId}/tuition/charges`, { query });

@@ -1057,7 +1057,43 @@ export interface ClassFeeRow {
   activeStudents: number;
   currentCycleBilled: number;
   currentCyclePaid: number;
+  /** The running cycle's fee can still be corrected (nothing of it collected yet). */
+  canCorrectCurrentFee: boolean;
+  /** Error code saying why it cannot. */
+  correctionBlock?: string | null;
   history: ClassFeeHistory[];
+}
+
+/** What setting a class fee would do; nothing is saved. */
+export interface ClassFeePreview {
+  classId: Guid;
+  className: string;
+  monthlyFee: number;
+  currentFee?: number | null;
+  /** First day of the first cycle billed at this fee; absent before the class starts. */
+  appliesFrom?: IsoDate | null;
+  currentPeriodStart?: IsoDate | null;
+  currentPeriodEnd?: IsoDate | null;
+  nextFee?: number | null;
+  nextFeeFrom?: IsoDate | null;
+  activeStudents: number;
+  totalBefore: number;
+  totalAfter: number;
+  charges: ClassFeePreviewCharge[];
+}
+
+export interface ClassFeePreviewCharge {
+  studentId: Guid;
+  studentCode: string;
+  studentName: string;
+  /** Absent for a charge that does not exist yet. */
+  amountBefore?: number | null;
+  amount: number;
+  discountAmount: number;
+  joinSessions?: number | null;
+  periodSessions?: number | null;
+  dueDate: IsoDate;
+  overdue: boolean;
 }
 
 export interface TuitionSummary {
