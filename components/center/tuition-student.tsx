@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Ban, CalendarX2, Coins, Percent, Printer, ReceiptText } from "lucide-react";
+import { Ban, CalendarX2, Coins, Percent, Printer, ReceiptText, WalletCards } from "lucide-react";
 import { financeApi, type DiscountKind, type PaymentMethod, type Receipt, type StudentTuition, type TuitionCharge } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
 import { formatDateTime, formatIsoDate, formatMoney, formatPeriod, formatPhone, newUuid, todayIso } from "@/lib/format";
@@ -10,7 +10,7 @@ import { PaymentQr } from "./payment-qr";
 import { Badge, Button, Dialog, EmptyState, ErrorNotice, Field, Notice, PageHeader, Panel, Segmented, SkeletonRows, BackButton, ButtonLink } from "@/components/ui/primitives";
 import { ConfirmDialog } from "@/components/ui/reason-dialog";
 import { RoleGate, useCenter } from "./center-frame";
-import { ChargeBadge, ChargeNotes, MissedSessionsDialog, VoidReceiptDialog } from "./tuition";
+import { ChargeBadge, ChargeNotes, LeavingCreditDialog, MissedSessionsDialog, VoidReceiptDialog } from "./tuition";
 
 /** One student's tuition at the center: cycles, payments with VietQR, receipts and discounts. */
 export function StudentTuitionPage({ studentId, payChargeId }: { studentId: string; payChargeId?: string }) {
@@ -25,6 +25,7 @@ function Inner({ studentId, payChargeId }: { studentId: string; payChargeId?: st
   const { centerId, canManage } = useCenter();
   const account = useResource(() => financeApi.student(centerId, studentId), [centerId, studentId]);
   const [missed, setMissed] = useState<TuitionCharge | null>(null);
+  const [leaving, setLeaving] = useState<TuitionCharge | null>(null);
   const [voiding, setVoiding] = useState<Receipt | null>(null);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [revoking, setRevoking] = useState<string | null>(null);
@@ -51,7 +52,7 @@ function Inner({ studentId, payChargeId }: { studentId: string; payChargeId?: st
           </dl>
           <div className="detail-grid detail-grid-wide">
             <div className="stack">
-              <Panel title="Các kỳ học phí" description="Mỗi kỳ một tháng tính từ buổi đầu của lớp. Vắng vẫn tính tiền; buổi nghỉ chỉ giảm khi trung tâm quyết định." flush>
+              <Panel title="Các kỳ học phí" description="Kỳ tính từ buổi đầu của lớp, dài theo cách thu của từng lớp. Vắng vẫn tính tiền; buổi nghỉ chỉ giảm khi trung tâm quyết định." flush>
                 {data.charges.length === 0 ? (
                   <EmptyState icon={<Coins aria-hidden="true" />} title="Chưa có khoản thu">Khoản thu được lập khi kỳ bắt đầu, cho lớp đã đặt học phí.</EmptyState>
                 ) : (
@@ -70,6 +71,9 @@ function Inner({ studentId, payChargeId }: { studentId: string; payChargeId?: st
                               <td className="col-actions">
                                 {item.missed.length > 0 && (
                                   <Button size="sm" variant="ghost" icon={<CalendarX2 aria-hidden="true" />} onClick={() => setMissed(item)}>{item.missed.length} buổi nghỉ</Button>
+                                )}
+                                {canManage && item.endedOn && item.keptOnLeaving > 0 && (
+                                  <Button size="sm" variant="ghost" icon={<WalletCards aria-hidden="true" />} onClick={() => setLeaving(item)}>Chuyển số dư</Button>
                                 )}
                               </td>
                             </tr>
@@ -137,6 +141,7 @@ function Inner({ studentId, payChargeId }: { studentId: string; payChargeId?: st
         </>
       )}
       {missed && <MissedSessionsDialog charge={missed} canManage={canManage} onClose={() => setMissed(null)} onSaved={() => { setMissed(null); reload(); }} />}
+      {leaving && <LeavingCreditDialog charge={leaving} onClose={() => setLeaving(null)} onSaved={() => { setLeaving(null); reload(); }} />}
       <VoidReceiptDialog receipt={voiding} onClose={() => setVoiding(null)} onDone={() => { setVoiding(null); reload(); }} />
       {discountOpen && data && (
         <DiscountDialog account={data} onClose={() => setDiscountOpen(false)} onDone={(next) => { setDiscountOpen(false); account.setData(next); setNotice("Đã thêm miễn giảm và tính lại các kỳ liên quan."); }} />

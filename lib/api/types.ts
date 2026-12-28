@@ -933,6 +933,13 @@ export interface TuitionCharge {
   adjustmentReason: string | null;
   adjustedAtUtc: IsoDateTime | null;
   adjustedByName: string | null;
+  /** H20: paid and kept when the student left mid-cycle, before any credit given back. */
+  keptOnLeaving: number;
+  suggestedLeavingCredit: number;
+  leavingCredit: number;
+  leavingCreditReason?: string | null;
+  leavingCreditAtUtc?: IsoDateTime | null;
+  leavingCreditByName?: string | null;
 }
 
 export interface ReceiptLine {
@@ -994,7 +1001,9 @@ export interface StudentClassCycle {
   currentPeriodStart: IsoDate | null;
   currentPeriodEnd: IsoDate | null;
   nextPeriodStart: IsoDate | null;
+  /** Price of the running cycle, which lasts `termMonths` months. */
   monthlyFee: number | null;
+  termMonths?: number | null;
 }
 
 export interface BankAccount {
@@ -1037,7 +1046,9 @@ export interface StudentTuition {
 }
 
 export interface ClassFeeHistory {
+  /** Price of one cycle, which lasts `termMonths` months. */
   monthlyFee: number;
+  termMonths: number;
   effectiveFrom: IsoDate;
   createdAtUtc: IsoDateTime;
   createdByName: string | null;
@@ -1049,7 +1060,9 @@ export interface ClassFeeRow {
   className: string;
   isArchived: boolean;
   currentFee: number | null;
+  currentTermMonths?: number | null;
   nextFee: number | null;
+  nextTermMonths?: number | null;
   nextFeeFrom: IsoDate | null;
   firstSessionDate: IsoDate | null;
   currentPeriodStart: IsoDate | null;
@@ -1069,12 +1082,17 @@ export interface ClassFeePreview {
   classId: Guid;
   className: string;
   monthlyFee: number;
+  termMonths: number;
   currentFee?: number | null;
+  currentTermMonths?: number | null;
   /** First day of the first cycle billed at this fee; absent before the class starts. */
   appliesFrom?: IsoDate | null;
   currentPeriodStart?: IsoDate | null;
   currentPeriodEnd?: IsoDate | null;
+  /** Last session scheduled in the running cycle; mid-cycle joins are billed by the sessions scheduled. */
+  lastSessionInPeriod?: IsoDate | null;
   nextFee?: number | null;
+  nextTermMonths?: number | null;
   nextFeeFrom?: IsoDate | null;
   activeStudents: number;
   totalBefore: number;
@@ -1113,6 +1131,8 @@ export interface FinanceSettings {
   bankAccountName: string | null;
   dueDays: number;
   emailReminders: boolean;
+  /** Cycle length offered when a class gets its first fee. */
+  defaultTermMonths: number;
   version: number;
 }
 

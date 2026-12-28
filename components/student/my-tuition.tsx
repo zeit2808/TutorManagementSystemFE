@@ -19,7 +19,7 @@ export function MyTuitionPage() {
     <>
       <PageHeader
         title="Học phí"
-        description="Học phí theo tháng ở từng trung tâm. Vắng học vẫn tính tiền; nếu trung tâm giảm cho buổi nghỉ, số tiền sẽ tự cập nhật ở đây."
+        description="Học phí từng kỳ ở mỗi trung tâm. Vắng học vẫn tính tiền; nếu trung tâm giảm cho buổi nghỉ, số tiền sẽ tự cập nhật ở đây."
         actions={<Link className="btn btn-secondary" href="/student"><CalendarDays aria-hidden="true" />Lịch học</Link>}
       />
       <ErrorNotice error={tuition.error} onReload={() => void tuition.reload()} />
@@ -79,6 +79,7 @@ function CenterTuition({ center }: { center: StudentTuition }) {
                       {item.joinSessions != null && <p className="cell-note">Vào giữa kỳ: {item.joinSessions}/{item.periodSessions} buổi</p>}
                       {item.discountAmount > 0 && <p className="cell-note">Miễn giảm −{formatMoney(item.discountAmount)}</p>}
                       {item.adjustmentAmount > 0 && <p className="cell-note">Giảm buổi nghỉ −{formatMoney(item.adjustmentAmount)}</p>}
+                      {item.leavingCredit > 0 && <p className="cell-note">Nghỉ giữa kỳ, chuyển thành số dư {formatMoney(item.leavingCredit)}</p>}
                     </td>
                     <td className="num">{formatMoney(item.paid)}</td>
                     <td className="col-muted">{formatIsoDate(item.dueDate)}</td>
