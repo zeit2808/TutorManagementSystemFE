@@ -6,6 +6,7 @@ import { Ban, CalendarX2, Coins, Printer, ReceiptText, RefreshCcw, Search, Setti
 import {
   financeApi,
   type ChargeFilter,
+  type ClassFeePreview,
   type ClassFeeRow,
   type FinanceSettings,
   type PaymentMethod,
@@ -431,45 +432,143 @@ function FeesTab({ onChanged }: { onChanged: () => void }) {
   );
 }
 
+/** Two steps: enter the fee, then see who will be billed how much before anything is saved. */
 function FeeDialog({ row, onClose, onDone }: { row: ClassFeeRow; onClose: () => void; onDone: () => void }) {
   const { centerId } = useCenter();
   const action = useAction();
+  // Separate, so the confirm button does not open showing the preview's "done" state.
+  const reviewing = useAction();
   const first = row.history.length === 0;
-  const [fee, setFee] = useState<number>(row.nextFee ?? row.currentFee ?? 0);
+  const running = !first && row.currentPeriodStart != null && row.currentPeriodEnd != null;
+  const upcoming = row.nextFee ?? row.currentFee;
+  const [fee, setFee] = useState<number>(upcoming ?? 0);
+  const [correct, setCorrect] = useState(false);
   const [touched, setTouched] = useState(false);
-  const error = fee < 0 || fee > 100_000_000 || fee % 1000 !== 0 ? "Nhập số tiền 0–100.000.000đ, bội của 1.000đ." : null;
-  async function save() {
+  const [preview, setPreview] = useState<ClassFeePreview | null>(null);
+  const error = fee < 0 || fee > 100_000_000 || fee % 1000 !== 0 ? "Nhập số tiền 0–100.000.000đ, bội của 1.000đ."
+    : !first && fee === (correct ? row.currentFee : upcoming) ? (correct ? "Kỳ này đang tính đúng mức này." : "Học phí đang là mức này.")
+    : null;
+  const input = { monthlyFee: fee, correctCurrentCycle: correct };
+  async function review() {
     setTouched(true);
     if (error) return;
-    if (await action.run(() => financeApi.setClassFee(centerId, row.classId, fee))) onDone();
+    const next = await reviewing.run(() => financeApi.previewClassFee(centerId, row.classId, input));
+    if (next) setPreview(next);
   }
+  async function save() {
+    if (await action.run(() => financeApi.setClassFee(centerId, row.classId, input))) onDone();
+  }
+
+  if (preview) {
+    return (
+      <Dialog
+        key="confirm"
+        open
+        size="md"
+        title={`Xác nhận học phí · ${row.className}`}
+        description="Kiểm tra kỹ số tiền. Chưa có gì được lưu cho đến khi bạn bấm Xác nhận."
+        onClose={onClose}
+        onSubmit={() => void save()}
+        footer={<><Button onClick={() => { action.clearError(); setPreview(null); }} disabled={action.pending}>Quay lại</Button><Button type="submit" variant="primary" pending={action.pending} status={action.status}>Xác nhận</Button></>}
+      >
+        <FeePreview preview={preview} correct={correct} />
+        <ErrorNotice error={action.error} onDismiss={action.clearError} />
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog
+      key="edit"
       open
       size="md"
       title={`${first ? "Đặt" : "Đổi"} học phí · ${row.className}`}
-      description={first
-        ? "Lần đặt đầu tiên áp dụng luôn cho kỳ đang chạy (các kỳ trước không truy thu). Khoản thu được lập ngay cho học sinh đang học."
-        : `Mức mới áp dụng từ kỳ sau${row.currentPeriodEnd ? ` (từ ngày sau ${formatIsoDate(row.currentPeriodEnd)})` : ""}. Các kỳ đã lập giữ nguyên số tiền.`}
+      description={first ? "Lần đặt đầu tiên áp dụng luôn cho kỳ đang chạy; các kỳ trước không truy thu." : undefined}
       onClose={onClose}
-      onSubmit={() => void save()}
-      footer={<><Button onClick={onClose} disabled={action.pending}>Hủy</Button><Button type="submit" variant="primary" pending={action.pending} status={action.status}>Lưu</Button></>}
+      onSubmit={() => void review()}
+      footer={<><Button onClick={onClose} disabled={reviewing.pending}>Hủy</Button><Button type="submit" variant="primary" pending={reviewing.pending}>Xem trước</Button></>}
     >
       <Field label="Học phí mỗi tháng (đ)" required hint={fee > 0 ? formatMoney(fee) : "Nhập 0 nếu lớp miễn phí."} error={touched ? error : null}>
         {(id, describedBy) => <input id={id} type="number" min={0} step={1000} value={fee} aria-describedby={describedBy} onChange={(event) => setFee(Math.max(0, Number(event.target.value) || 0))} />}
       </Field>
+      {running && (
+        <fieldset className="choice-group">
+          <legend className="field-label">Áp dụng</legend>
+          <div className="choice-options">
+            <label className={`choice-card${correct ? "" : " is-selected"}`}>
+              <input type="radio" name="fee-scope" checked={!correct} onChange={() => setCorrect(false)} />
+              <span>Từ kỳ sau<small>Kỳ đang chạy ({formatPeriod(row.currentPeriodStart!, row.currentPeriodEnd!)}) giữ nguyên số tiền.</small></span>
+            </label>
+            {row.canCorrectCurrentFee && (
+              <label className={`choice-card${correct ? " is-selected" : ""}`}>
+                <input type="radio" name="fee-scope" checked={correct} onChange={() => setCorrect(true)} />
+                <span>Sửa cả kỳ đang chạy<small>Dùng khi nhập nhầm giá. Các khoản của kỳ này được tính lại theo mức mới; hạn đóng giữ nguyên.</small></span>
+              </label>
+            )}
+          </div>
+          {row.correctionBlock === "tuition_cycle_paid" && <p className="field-hint">Kỳ này đã thu tiền nên không sửa giá được nữa.</p>}
+          {row.correctionBlock === "tuition_cycle_reduced" && <p className="field-hint">Kỳ này có khoản đã giảm vì buổi nghỉ. Bỏ khoản giảm đó trước nếu cần sửa giá.</p>}
+        </fieldset>
+      )}
       {row.history.length > 0 && (
-        <>
+        <div>
           <p className="field-label">Lịch sử giá</p>
           <ul className="plain-list">
             {row.history.map((item) => (
-              <li key={item.createdAtUtc} className="cell-note">{formatMoney(item.monthlyFee)} · từ {formatIsoDate(item.effectiveFrom)} · {formatDateTime(item.createdAtUtc)}{item.createdByName ? ` · ${item.createdByName}` : ""}</li>
+              <li key={`${item.createdAtUtc}-${item.effectiveFrom}`} className="cell-note">{formatMoney(item.monthlyFee)} · từ {formatIsoDate(item.effectiveFrom)} · {formatDateTime(item.createdAtUtc)}{item.createdByName ? ` · ${item.createdByName}` : ""}</li>
             ))}
           </ul>
+        </div>
+      )}
+      <ErrorNotice error={reviewing.error} onDismiss={reviewing.clearError} />
+    </Dialog>
+  );
+}
+
+function FeePreview({ preview, correct }: { preview: ClassFeePreview; correct: boolean }) {
+  const { charges } = preview;
+  const overdue = charges.filter((item) => item.overdue).length;
+  const from = preview.appliesFrom === preview.currentPeriodStart ? "kỳ đang chạy" : "kỳ sau";
+  return (
+    <>
+      <dl className="session-facts">
+        <div><dt>Học phí mỗi tháng</dt><dd>{preview.monthlyFee > 0 ? formatMoney(preview.monthlyFee) : "Miễn phí (0đ)"}</dd></div>
+        <div><dt>Áp dụng</dt><dd>{preview.appliesFrom ? `Từ ${from} (${formatIsoDate(preview.appliesFrom)})` : "Từ buổi học đầu tiên của lớp"}</dd></div>
+        {preview.nextFee != null && preview.nextFee !== preview.monthlyFee && (
+          <div><dt>Kỳ sau</dt><dd>{formatMoney(preview.nextFee)} <span>từ {formatIsoDate(preview.nextFeeFrom)}, đã đặt trước đó</span></dd></div>
+        )}
+      </dl>
+      {charges.length === 0 ? (
+        <Notice>{preview.appliesFrom && from === "kỳ sau" && preview.currentFee != null
+          ? `Kỳ đang chạy giữ mức ${formatMoney(preview.currentFee)}. Chưa có khoản nào thay đổi hôm nay.`
+          : "Chưa có khoản nào thay đổi hôm nay."}</Notice>
+      ) : (
+        <>
+          <Notice tone="warning" title={correct
+            ? `${charges.length} khoản sẽ được tính lại: tổng ${formatMoney(preview.totalBefore)} → ${formatMoney(preview.totalAfter)}`
+            : `${charges.length} học sinh sẽ bị tính tiền ngay, tổng ${formatMoney(preview.totalAfter)}`}>
+            {overdue === 0 ? null : correct
+              ? `${overdue} khoản đã quá hạn; học sinh có thể nhận lại email nhắc với số tiền mới.`
+              : `${overdue} khoản đã qua hạn đóng nên thành quá hạn ngay; học sinh có thể nhận email nhắc.`}
+          </Notice>
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Học sinh</th>{correct && <th className="num">Đang tính</th>}<th className="num">{correct ? "Sửa thành" : "Phải đóng"}</th><th>Hạn</th></tr></thead>
+              <tbody>
+                {charges.map((item) => (
+                  <tr key={`${item.studentId}-${item.dueDate}`}>
+                    <td><strong>{item.studentName}</strong>{item.joinSessions != null && <p className="cell-note">Vào giữa kỳ: {item.joinSessions}/{item.periodSessions} buổi</p>}</td>
+                    {correct && <td className="num">{item.amountBefore != null ? formatMoney(item.amountBefore) : "—"}</td>}
+                    <td className="num"><strong>{formatMoney(item.amount)}</strong>{item.discountAmount > 0 && <p className="cell-note">đã giảm {formatMoney(item.discountAmount)}</p>}</td>
+                    <td>{formatIsoDate(item.dueDate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
-      <ErrorNotice error={action.error} onDismiss={action.clearError} />
-    </Dialog>
+    </>
   );
 }
 
