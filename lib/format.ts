@@ -149,6 +149,14 @@ export function formatStartLabel(startUtc: string) {
 }
 
 /** 800000 → "800.000đ" (H16: VND, no decimals). */
+/** Cycle lengths a class can be billed for, in months. */
+export const TUITION_TERMS = [1, 2, 3, 6, 12] as const;
+
+/** 1 → "tháng", 3 → "3 tháng": the part after "đ /". */
+export function formatTerm(months: number | null | undefined) {
+  return !months || months === 1 ? "tháng" : `${months} tháng`;
+}
+
 export function formatMoney(value: number | null | undefined) {
   if (value === null || value === undefined) return "—";
   return `${Math.round(value).toLocaleString("vi-VN")}đ`;

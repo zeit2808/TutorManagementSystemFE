@@ -16,7 +16,7 @@ import {
 } from "@/lib/api";
 import { useAction, useResource } from "@/lib/hooks/use-resource";
 import { useCenterLookups } from "@/lib/hooks/use-lookups";
-import { formatDateTime, formatIsoDate, formatMoney, formatPeriod, formatStartLabel } from "@/lib/format";
+import { formatDateTime, formatIsoDate, formatMoney, formatPeriod, formatStartLabel, formatTerm, TUITION_TERMS } from "@/lib/format";
 import { chargeStatus, missedKindLabels, paymentMethodLabels } from "@/lib/labels";
 import { BANKS, bankName, vietQrUrl } from "@/lib/banks";
 import { Badge, Button, Dialog, EmptyState, ErrorNotice, Field, Notice, PageHeader, Pagination, Panel, Segmented, SkeletonRows, Toggle, ButtonLink } from "@/components/ui/primitives";
@@ -44,7 +44,7 @@ function Inner() {
     <>
       <PageHeader
         title="Học phí"
-        description="Thu theo tháng, mỗi kỳ tính từ buổi học đầu tiên của lớp. Học sinh vào giữa kỳ đóng theo số buổi; nghỉ giữa kỳ thì đã đóng bao nhiêu giữ bấy nhiêu. Buổi nghỉ không tự trừ tiền — trung tâm tự quyết."
+        description="Mỗi lớp thu theo kỳ 1, 2, 3, 6 hoặc 12 tháng, tính từ buổi học đầu tiên của lớp. Học sinh vào giữa kỳ đóng theo số buổi; nghỉ giữa kỳ thì đã đóng bao nhiêu giữ bấy nhiêu, trừ khi trung tâm chuyển bớt thành số dư. Buổi nghỉ không tự trừ tiền — trung tâm tự quyết."
         meta={
           <Segmented label="Mục" value={tab} onChange={setTab} options={[
             { value: "charges", label: "Công nợ" },
@@ -106,8 +106,11 @@ export function ChargeNotes({ charge }: { charge: TuitionCharge }) {
       {charge.endedOn && (
         <p className="cell-note">
           Nghỉ học {formatIsoDate(charge.endedOn)}: đã học {charge.endedSessionsAttended}/{charge.endedSessionsTotal} buổi ≈ {formatMoney(charge.endedValue)} —{" "}
-          {charge.amount > 0 ? `đã thu ${formatMoney(charge.amount)}` : "không thu"}
+          {charge.keptOnLeaving > 0 ? `đã thu ${formatMoney(charge.keptOnLeaving)}` : "không thu"}
         </p>
+      )}
+      {charge.leavingCredit > 0 && (
+        <p className="cell-note" title={charge.leavingCreditReason ?? undefined}>Chuyển thành số dư {formatMoney(charge.leavingCredit)}</p>
       )}
     </>
   );
@@ -286,6 +289,58 @@ export function MissedSessionsDialog({ charge, canManage, onClose, onSaved }: { 
   );
 }
 
+/** H20: the student left during this cycle after paying; the center may give part of it back as credit. */
+export function LeavingCreditDialog({ charge, onClose, onSaved }: { charge: TuitionCharge; onClose: () => void; onSaved: () => void }) {
+  const { centerId } = useCenter();
+  const action = useAction();
+  const kept = charge.keptOnLeaving;
+  const [amount, setAmount] = useState<number>(charge.leavingCredit || charge.suggestedLeavingCredit);
+  const [reason, setReason] = useState(charge.leavingCreditReason ?? "");
+  const [touched, setTouched] = useState(false);
+  const amountError = amount <= 0 ? "Nhập số tiền chuyển thành số dư." : amount > kept ? `Tối đa ${formatMoney(kept)}.`
+    : amount % 1000 !== 0 && amount !== kept ? "Số tiền phải là bội của 1.000đ." : null;
+  const reasonError = reason.trim().length < 3 ? "Ghi lý do (ít nhất 3 ký tự)." : null;
+
+  async function save(value: number) {
+    setTouched(true);
+    if (value > 0 && (amountError || reasonError)) return;
+    if (await action.run(() => financeApi.setLeavingCredit(centerId, charge.id, { amount: value, reason: value > 0 ? reason.trim() : null }))) onSaved();
+  }
+
+  return (
+    <Dialog
+      open
+      size="md"
+      title={`Chuyển thành số dư · ${charge.studentName}`}
+      description={`${charge.className}, kỳ ${charge.cycleNumber} (${formatPeriod(charge.periodStart, charge.periodEnd)}). Học sinh nghỉ giữa kỳ thì tiền đã đóng được giữ lại; trung tâm quyết định có trả bớt vào số dư hay không.`}
+      onClose={onClose}
+      onSubmit={() => void save(amount)}
+      footer={<>
+        {charge.leavingCredit > 0 && <Button onClick={() => void save(0)} disabled={action.pending}>Bỏ, giữ lại hết</Button>}
+        <Button onClick={onClose} disabled={action.pending}>Đóng</Button>
+        <Button type="submit" variant="primary" pending={action.pending} status={action.status}>Lưu</Button>
+      </>}
+    >
+      <dl className="session-facts">
+        <div><dt>Đã đóng kỳ này</dt><dd>{formatMoney(kept)}</dd></div>
+        <div><dt>Đã học</dt><dd>{charge.endedSessionsAttended}/{charge.endedSessionsTotal} buổi <span>≈ {formatMoney(charge.endedValue)}</span></dd></div>
+        <div><dt>Chưa học</dt><dd>≈ {formatMoney(charge.suggestedLeavingCredit)}</dd></div>
+      </dl>
+      <Field label="Chuyển thành số dư (đ)" required hint={amount > 0 ? `${formatMoney(amount)}. Gợi ý = tiền các buổi chưa học, sửa được.` : undefined} error={touched ? amountError : null}>
+        {(id, describedBy) => <input id={id} type="number" min={0} step={1000} max={kept} value={amount} aria-describedby={describedBy} onChange={(event) => setAmount(Math.max(0, Number(event.target.value) || 0))} />}
+      </Field>
+      <Field label="Lý do" required error={touched ? reasonError : null}>
+        {(id, describedBy) => <input id={id} value={reason} maxLength={300} aria-describedby={describedBy} placeholder="Ví dụ: Chuyển trường" onChange={(event) => setReason(event.target.value)} />}
+      </Field>
+      <p className="cell-note">Số dư tự trừ vào khoản còn nợ hoặc kỳ sau của học sinh, kể cả ở lớp khác. App không ghi việc trả lại tiền mặt.</p>
+      {charge.leavingCredit > 0 && charge.leavingCreditAtUtc && (
+        <p className="cell-note">Đã chuyển {formatMoney(charge.leavingCredit)} lúc {formatDateTime(charge.leavingCreditAtUtc)}{charge.leavingCreditByName ? ` · ${charge.leavingCreditByName}` : ""}.</p>
+      )}
+      <ErrorNotice error={action.error} onDismiss={action.clearError} />
+    </Dialog>
+  );
+}
+
 // ---------------- receipts ----------------
 
 function ReceiptsTab({ onChanged, onOpenTransfers }: { onChanged: () => void; onOpenTransfers: () => void }) {
@@ -389,6 +444,7 @@ export function VoidReceiptDialog({ receipt, onClose, onDone }: { receipt: Recei
 function FeesTab({ onChanged }: { onChanged: () => void }) {
   const { centerId, canManage } = useCenter();
   const list = useResource(() => financeApi.classFees(centerId), [centerId]);
+  const settings = useResource(() => financeApi.settings(centerId), [centerId]);
   const [editing, setEditing] = useState<ClassFeeRow | null>(null);
   const rows = list.data;
   return (
@@ -399,7 +455,7 @@ function FeesTab({ onChanged }: { onChanged: () => void }) {
       ) : (
         <div className="table-wrap">
           <table className="table tuition-table">
-            <thead><tr><th>Lớp</th><th>Kỳ đang chạy</th><th className="num">Học phí / tháng</th><th>Kỳ sau</th><th className="num">Đang học</th><th className="num">Kỳ này đã thu</th><th className="col-actions"><span className="sr-only">Thao tác</span></th></tr></thead>
+            <thead><tr><th>Lớp</th><th>Kỳ đang chạy</th><th className="num">Học phí</th><th>Kỳ sau</th><th className="num">Đang học</th><th className="num">Kỳ này đã thu</th><th className="col-actions"><span className="sr-only">Thao tác</span></th></tr></thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.classId}>
@@ -408,13 +464,13 @@ function FeesTab({ onChanged }: { onChanged: () => void }) {
                     {row.currentPeriodStart && row.currentPeriodEnd ? formatPeriod(row.currentPeriodStart, row.currentPeriodEnd) : <span className="col-muted">Chưa học buổi nào</span>}
                     {row.firstSessionDate && <p className="cell-note">Buổi đầu: {formatIsoDate(row.firstSessionDate)}</p>}
                   </td>
-                  <td className="num">{row.currentFee != null ? <strong>{formatMoney(row.currentFee)}</strong> : <Badge tone="warning">Chưa đặt</Badge>}</td>
-                  <td>{row.nextFee != null ? <>{formatMoney(row.nextFee)}<p className="cell-note">từ {formatIsoDate(row.nextFeeFrom)}</p></> : <span className="col-muted">—</span>}</td>
+                  <td className="num">{row.currentFee != null ? <><strong>{formatMoney(row.currentFee)}</strong><p className="cell-note">mỗi {formatTerm(row.currentTermMonths)}</p></> : <Badge tone="warning">Chưa đặt</Badge>}</td>
+                  <td>{row.nextFee != null ? <>{formatMoney(row.nextFee)} / {formatTerm(row.nextTermMonths)}<p className="cell-note">từ {formatIsoDate(row.nextFeeFrom)}</p></> : <span className="col-muted">—</span>}</td>
                   <td className="num">{row.activeStudents}</td>
                   <td className="num">{row.currentCycleBilled > 0 ? `${formatMoney(row.currentCyclePaid)} / ${formatMoney(row.currentCycleBilled)}` : "—"}</td>
                   <td className="col-actions">
                     {canManage && !row.isArchived && (
-                      <Button size="sm" variant={row.currentFee == null ? "primary" : "ghost"} icon={<Tags aria-hidden="true" />} onClick={() => setEditing(row)}>
+                      <Button size="sm" variant={row.currentFee == null ? "primary" : "ghost"} icon={<Tags aria-hidden="true" />} disabled={!settings.data && !settings.error} onClick={() => setEditing(row)}>
                         {row.currentFee == null && row.nextFee == null ? "Đặt học phí" : "Đổi học phí"}
                       </Button>
                     )}
@@ -426,14 +482,14 @@ function FeesTab({ onChanged }: { onChanged: () => void }) {
         </div>
       )}
       {editing && (
-        <FeeDialog row={editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); void list.reload(); onChanged(); }} />
+        <FeeDialog row={editing} defaultTerm={settings.data?.defaultTermMonths ?? 1} onClose={() => setEditing(null)} onDone={() => { setEditing(null); void list.reload(); onChanged(); }} />
       )}
     </Panel>
   );
 }
 
 /** Two steps: enter the fee, then see who will be billed how much before anything is saved. */
-function FeeDialog({ row, onClose, onDone }: { row: ClassFeeRow; onClose: () => void; onDone: () => void }) {
+function FeeDialog({ row, defaultTerm, onClose, onDone }: { row: ClassFeeRow; defaultTerm: number; onClose: () => void; onDone: () => void }) {
   const { centerId } = useCenter();
   const action = useAction();
   // Separate, so the confirm button does not open showing the preview's "done" state.
@@ -441,14 +497,16 @@ function FeeDialog({ row, onClose, onDone }: { row: ClassFeeRow; onClose: () => 
   const first = row.history.length === 0;
   const running = !first && row.currentPeriodStart != null && row.currentPeriodEnd != null;
   const upcoming = row.nextFee ?? row.currentFee;
+  const upcomingTerm = row.nextFee != null ? row.nextTermMonths : row.currentTermMonths;
   const [fee, setFee] = useState<number>(upcoming ?? 0);
+  const [term, setTerm] = useState<number>(upcomingTerm ?? defaultTerm);
   const [correct, setCorrect] = useState(false);
   const [touched, setTouched] = useState(false);
   const [preview, setPreview] = useState<ClassFeePreview | null>(null);
   const error = fee < 0 || fee > 100_000_000 || fee % 1000 !== 0 ? "Nhập số tiền 0–100.000.000đ, bội của 1.000đ."
-    : !first && fee === (correct ? row.currentFee : upcoming) ? (correct ? "Kỳ này đang tính đúng mức này." : "Học phí đang là mức này.")
+    : !first && fee === (correct ? row.currentFee : upcoming) && term === (correct ? row.currentTermMonths : upcomingTerm) ? (correct ? "Kỳ này đang tính đúng mức này." : "Học phí đang là mức này.")
     : null;
-  const input = { monthlyFee: fee, correctCurrentCycle: correct };
+  const input = { monthlyFee: fee, termMonths: term, correctCurrentCycle: correct };
   async function review() {
     setTouched(true);
     if (error) return;
@@ -488,7 +546,14 @@ function FeeDialog({ row, onClose, onDone }: { row: ClassFeeRow; onClose: () => 
       onSubmit={() => void review()}
       footer={<><Button onClick={onClose} disabled={reviewing.pending}>Hủy</Button><Button type="submit" variant="primary" pending={reviewing.pending}>Xem trước</Button></>}
     >
-      <Field label="Học phí mỗi tháng (đ)" required hint={fee > 0 ? formatMoney(fee) : "Nhập 0 nếu lớp miễn phí."} error={touched ? error : null}>
+      <Field label="Thu mỗi lần cho" hint={term > 1 ? "Kỳ dài cần xếp đủ lịch học cho cả kỳ, vì học sinh vào giữa kỳ được tính tiền theo số buổi." : undefined}>
+        {(id, describedBy) => (
+          <select id={id} value={term} aria-describedby={describedBy} onChange={(event) => setTerm(Number(event.target.value))}>
+            {TUITION_TERMS.map((months) => <option key={months} value={months}>{months} tháng</option>)}
+          </select>
+        )}
+      </Field>
+      <Field label={term > 1 ? `Học phí cả kỳ ${term} tháng (đ)` : "Học phí mỗi tháng (đ)"} required hint={fee > 0 ? `${formatMoney(fee)}${term > 1 ? ` cho ${term} tháng, khoảng ${formatMoney(Math.round(fee / term / 1000) * 1000)} mỗi tháng` : ""}` : "Nhập 0 nếu lớp miễn phí."} error={touched ? error : null}>
         {(id, describedBy) => <input id={id} type="number" min={0} step={1000} value={fee} aria-describedby={describedBy} onChange={(event) => setFee(Math.max(0, Number(event.target.value) || 0))} />}
       </Field>
       {running && (
@@ -502,7 +567,7 @@ function FeeDialog({ row, onClose, onDone }: { row: ClassFeeRow; onClose: () => 
             {row.canCorrectCurrentFee && (
               <label className={`choice-card${correct ? " is-selected" : ""}`}>
                 <input type="radio" name="fee-scope" checked={correct} onChange={() => setCorrect(true)} />
-                <span>Sửa cả kỳ đang chạy<small>Dùng khi nhập nhầm giá. Các khoản của kỳ này được tính lại theo mức mới; hạn đóng giữ nguyên.</small></span>
+                <span>Sửa cả kỳ đang chạy<small>Dùng khi nhập nhầm giá hoặc nhầm kỳ thu. Các khoản của kỳ này được tính lại theo mức mới; hạn đóng giữ nguyên.</small></span>
               </label>
             )}
           </div>
@@ -515,7 +580,7 @@ function FeeDialog({ row, onClose, onDone }: { row: ClassFeeRow; onClose: () => 
           <p className="field-label">Lịch sử giá</p>
           <ul className="plain-list">
             {row.history.map((item) => (
-              <li key={`${item.createdAtUtc}-${item.effectiveFrom}`} className="cell-note">{formatMoney(item.monthlyFee)} · từ {formatIsoDate(item.effectiveFrom)} · {formatDateTime(item.createdAtUtc)}{item.createdByName ? ` · ${item.createdByName}` : ""}</li>
+              <li key={`${item.createdAtUtc}-${item.effectiveFrom}`} className="cell-note">{formatMoney(item.monthlyFee)} / {formatTerm(item.termMonths)} · từ {formatIsoDate(item.effectiveFrom)} · {formatDateTime(item.createdAtUtc)}{item.createdByName ? ` · ${item.createdByName}` : ""}</li>
             ))}
           </ul>
         </div>
@@ -528,19 +593,31 @@ function FeeDialog({ row, onClose, onDone }: { row: ClassFeeRow; onClose: () => 
 function FeePreview({ preview, correct }: { preview: ClassFeePreview; correct: boolean }) {
   const { charges } = preview;
   const overdue = charges.filter((item) => item.overdue).length;
-  const from = preview.appliesFrom === preview.currentPeriodStart ? "kỳ đang chạy" : "kỳ sau";
+  const current = preview.appliesFrom != null && preview.appliesFrom === preview.currentPeriodStart;
+  const from = current ? "kỳ đang chạy" : "kỳ sau";
+  // More than two weeks without a session at the end of the cycle: the timetable probably stops early.
+  const timetableStops = current && preview.termMonths > 1 && preview.lastSessionInPeriod && preview.currentPeriodEnd
+    && Date.parse(preview.currentPeriodEnd) - Date.parse(preview.lastSessionInPeriod) > 14 * 86_400_000 ? preview.lastSessionInPeriod : null;
   return (
     <>
       <dl className="session-facts">
-        <div><dt>Học phí mỗi tháng</dt><dd>{preview.monthlyFee > 0 ? formatMoney(preview.monthlyFee) : "Miễn phí (0đ)"}</dd></div>
+        <div><dt>Học phí</dt><dd>{preview.monthlyFee > 0 ? `${formatMoney(preview.monthlyFee)} / ${formatTerm(preview.termMonths)}` : "Miễn phí (0đ)"}</dd></div>
         <div><dt>Áp dụng</dt><dd>{preview.appliesFrom ? `Từ ${from} (${formatIsoDate(preview.appliesFrom)})` : "Từ buổi học đầu tiên của lớp"}</dd></div>
-        {preview.nextFee != null && preview.nextFee !== preview.monthlyFee && (
-          <div><dt>Kỳ sau</dt><dd>{formatMoney(preview.nextFee)} <span>từ {formatIsoDate(preview.nextFeeFrom)}, đã đặt trước đó</span></dd></div>
+        {current && preview.currentPeriodStart && preview.currentPeriodEnd && (
+          <div><dt>Kỳ này</dt><dd>{formatPeriod(preview.currentPeriodStart, preview.currentPeriodEnd)}</dd></div>
+        )}
+        {current && preview.nextFee != null && (
+          <div><dt>Mức kế tiếp</dt><dd>{formatMoney(preview.nextFee)} / {formatTerm(preview.nextTermMonths)} <span>từ {formatIsoDate(preview.nextFeeFrom)}, đã đặt trước đó</span></dd></div>
         )}
       </dl>
+      {timetableStops && (
+        <Notice tone="warning" title={`Lịch học mới xếp đến ${formatIsoDate(timetableStops)}`}>
+          Học sinh vào giữa kỳ được tính tiền theo số buổi đã xếp. Hãy xếp đủ lịch cho cả kỳ trước khi lưu, nếu không số tiền của các em đó sẽ lệch.
+        </Notice>
+      )}
       {charges.length === 0 ? (
         <Notice>{preview.appliesFrom && from === "kỳ sau" && preview.currentFee != null
-          ? `Kỳ đang chạy giữ mức ${formatMoney(preview.currentFee)}. Chưa có khoản nào thay đổi hôm nay.`
+          ? `Kỳ đang chạy giữ mức ${formatMoney(preview.currentFee)} / ${formatTerm(preview.currentTermMonths)}, đến hết ${formatIsoDate(preview.currentPeriodEnd)}. Chưa có khoản nào thay đổi hôm nay.`
           : "Chưa có khoản nào thay đổi hôm nay."}</Notice>
       ) : (
         <>
@@ -597,6 +674,7 @@ function SettingsForm({ initial, onSaved }: { initial: FinanceSettings; onSaved:
   const [name, setName] = useState(initial.bankAccountName ?? "");
   const [dueDays, setDueDays] = useState(initial.dueDays);
   const [emailReminders, setEmailReminders] = useState(initial.emailReminders);
+  const [defaultTerm, setDefaultTerm] = useState(initial.defaultTermMonths);
   const anyBank = Boolean(bankBin || account.trim() || name.trim());
   const bankError = anyBank && (!bankBin || !/^[A-Za-z0-9]{4,20}$/.test(account.trim()) || name.trim().length < 2)
     ? "Chọn ngân hàng, nhập số tài khoản (4–20 chữ/số) và tên chủ tài khoản — hoặc để trống cả ba." : null;
@@ -614,7 +692,7 @@ function SettingsForm({ initial, onSaved }: { initial: FinanceSettings; onSaved:
     if (bankError || passwordMissing) return;
     const result = await action.run(() => financeApi.updateSettings(centerId, {
       bankBin: bankBin || null, bankAccountNumber: account.trim() || null, bankAccountName: name.trim() || null,
-      dueDays, emailReminders, expectedVersion: initial.version,
+      dueDays, emailReminders, defaultTermMonths: defaultTerm, expectedVersion: initial.version,
       ...(bankChanged ? { currentPassword: password } : {}),
     }));
     setPassword("");
@@ -624,7 +702,7 @@ function SettingsForm({ initial, onSaved }: { initial: FinanceSettings; onSaved:
 
   return (
     <div className="detail-grid detail-grid-wide">
-      <Panel title="Tài khoản nhận tiền & hạn đóng" description="Tài khoản này hiện thành mã VietQR ở trang học phí của học sinh và trong cổng học sinh.">
+      <Panel title="Tài khoản nhận tiền, hạn đóng & kỳ thu" description="Tài khoản này hiện thành mã VietQR ở trang học phí của học sinh và trong cổng học sinh.">
         <form className="form-grid panel-body" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <Field label="Ngân hàng">
             {(id) => (
@@ -648,13 +726,20 @@ function SettingsForm({ initial, onSaved }: { initial: FinanceSettings; onSaved:
           <Field label="Hạn đóng (số ngày từ đầu kỳ)" hint="Quá hạn thì học sinh được nhắc trong app và một email.">
             {(id, describedBy) => <input id={id} type="number" min={0} max={60} value={dueDays} disabled={!canManage} aria-describedby={describedBy} onChange={(event) => setDueDays(Math.max(0, Math.min(60, Number(event.target.value) || 0)))} />}
           </Field>
+          <Field label="Kỳ thu mặc định" hint="Điền sẵn khi đặt học phí lần đầu cho một lớp. Lớp đã có học phí giữ kỳ của mình; đổi ở tab Học phí lớp.">
+            {(id, describedBy) => (
+              <select id={id} value={defaultTerm} disabled={!canManage} aria-describedby={describedBy} onChange={(event) => setDefaultTerm(Number(event.target.value))}>
+                {TUITION_TERMS.map((months) => <option key={months} value={months}>{months} tháng một lần</option>)}
+              </select>
+            )}
+          </Field>
           <div className="field">
             <Toggle checked={emailReminders} onChange={setEmailReminders} label="Gửi email nhắc khi quá hạn" disabled={!canManage} />
           </div>
           {canManage && <div className="field-wide"><Button type="submit" variant="primary" icon={<Settings2 aria-hidden="true" />} pending={action.pending} status={action.status}>Lưu cài đặt</Button></div>}
         </form>
         {!canManage && <p className="cell-note">Chỉ chủ hoặc quản lý trung tâm sửa được cài đặt này.</p>}
-        {canManage && !isOwner && <p className="cell-note">Chỉ chủ trung tâm đổi được tài khoản nhận tiền. Quản lý vẫn sửa được hạn đóng và email nhắc.</p>}
+        {canManage && !isOwner && <p className="cell-note">Chỉ chủ trung tâm đổi được tài khoản nhận tiền. Quản lý vẫn sửa được hạn đóng, kỳ thu mặc định và email nhắc.</p>}
         <ErrorNotice error={action.error} onDismiss={action.clearError} />
       </Panel>
       <Panel title="Xem trước mã QR">

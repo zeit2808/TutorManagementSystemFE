@@ -49,11 +49,11 @@ export const financeApi = {
   classFees(centerId: Guid) {
     return apiRequest<ClassFeeRow[]>(`/centers/${centerId}/tuition/classes`);
   },
-  setClassFee(centerId: Guid, classId: Guid, input: { monthlyFee: number; correctCurrentCycle: boolean }) {
+  setClassFee(centerId: Guid, classId: Guid, input: { monthlyFee: number; termMonths: number; correctCurrentCycle: boolean }) {
     return apiRequest<ClassFeeRow>(`/centers/${centerId}/classes/${classId}/fee`, { method: "PUT", body: input });
   },
   /** Who would be billed how much, without saving anything. */
-  previewClassFee(centerId: Guid, classId: Guid, input: { monthlyFee: number; correctCurrentCycle: boolean }) {
+  previewClassFee(centerId: Guid, classId: Guid, input: { monthlyFee: number; termMonths: number; correctCurrentCycle: boolean }) {
     return apiRequest<ClassFeePreview>(`/centers/${centerId}/classes/${classId}/fee/preview`, { method: "POST", body: input });
   },
   charges(centerId: Guid, query: { status?: ChargeFilter; classId?: Guid; studentId?: Guid; search?: string; page?: number; pageSize?: number } = {}) {
@@ -61,6 +61,10 @@ export const financeApi = {
   },
   adjustCharge(centerId: Guid, chargeId: Guid, input: { amount: number; sessions?: number | null; reason?: string | null }) {
     return apiRequest<TuitionCharge>(`/centers/${centerId}/tuition/charges/${chargeId}/adjustment`, { method: "PUT", body: input });
+  },
+  /** H20: give back part of what a student who left mid-cycle had paid, as credit; amount 0 takes it back. */
+  setLeavingCredit(centerId: Guid, chargeId: Guid, input: { amount: number; reason?: string | null }) {
+    return apiRequest<TuitionCharge>(`/centers/${centerId}/tuition/charges/${chargeId}/leaving-credit`, { method: "PUT", body: input });
   },
   student(centerId: Guid, studentId: Guid) {
     return apiRequest<StudentTuition>(`/centers/${centerId}/students/${studentId}/tuition`);
