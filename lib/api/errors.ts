@@ -180,7 +180,7 @@ export const errorMessages: Record<string, string> = {
   invalid_class_registration: "Đơn đăng ký chưa hợp lệ.",
   center_unavailable: "Trung tâm chưa được duyệt hoặc đang tạm dừng.",
   class_registration_closed: "Một lớp đã chọn hiện không mở đăng ký hoặc đã đủ chỗ.",
-  class_already_applied: "Bạn đã có đơn đang chờ hoặc đã được duyệt cho một lớp đã chọn.",
+  class_already_applied: "Bạn đã có đơn đang chờ cho một lớp đã chọn.",
   idempotency_key_reused: "Lần gửi trước có nội dung khác. Hãy tải lại trang và gửi lại.",
   class_application_not_found: "Không tìm thấy đơn đăng ký.",
   class_application_not_pending: "Đơn này đã được xử lý.",

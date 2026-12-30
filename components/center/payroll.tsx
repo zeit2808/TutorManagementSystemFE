@@ -16,7 +16,7 @@ import { useCenterLookups } from "@/lib/hooks/use-lookups";
 import { formatDateTime, formatHours, formatIsoDate, formatMoney, formatMonth, formatStartLabel, newUuid, todayIso } from "@/lib/format";
 import { payrollBlockerLabels, payrollModeLabels, paymentMethodLabels } from "@/lib/labels";
 import { Badge, Button, Dialog, EmptyState, ErrorNotice, Field, Notice, PageHeader, Panel, Segmented, SkeletonRows } from "@/components/ui/primitives";
-import { ReasonDialog } from "@/components/ui/reason-dialog";
+import { ConfirmDialog, ReasonDialog } from "@/components/ui/reason-dialog";
 import { useCenter } from "./center-frame";
 
 type Tab = "month" | "rates";
@@ -124,6 +124,7 @@ type Dialogs =
   | { kind: "voidExpense"; id: string }
   | { kind: "voidPayout"; id: string; label: string }
   | { kind: "resolve"; id: string; message: string }
+  | { kind: "close" }
   | { kind: "reopen" }
   | null;
 
@@ -133,7 +134,6 @@ function MonthView({ month, onChanged }: { month: string; onChanged: () => void 
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const close = useAction();
   const view = data.data;
   const canEdit = Boolean(payroll?.canEdit);
   const owner = Boolean(payroll?.canCloseAndPay);
@@ -148,11 +148,11 @@ function MonthView({ month, onChanged }: { month: string; onChanged: () => void 
 
   if (!view) return data.error ? <ErrorNotice error={data.error} onReload={() => void data.reload()} /> : <Panel><SkeletonRows rows={5} columns={6} /></Panel>;
   const share = view.mode === "RevenueShare";
+  const monthRunning = month >= todayIso().slice(0, 7);
 
   return (
     <>
       {notice && <Notice tone="success" onDismiss={() => setNotice(null)}>{notice}</Notice>}
-      <ErrorNotice error={close.error} onDismiss={() => close.clearError()} />
 
       <Panel
         title={<>{formatMonth(view.month)} {draft ? <Badge tone="info">Nháp</Badge> : <Badge tone="success" icon={<Lock aria-hidden="true" />}>Đã chốt</Badge>}</>}
@@ -164,8 +164,8 @@ function MonthView({ month, onChanged }: { month: string; onChanged: () => void 
             {draft && canEdit && <Button size="sm" icon={<Tags aria-hidden="true" />} onClick={() => setDialog({ kind: "adjust" })}>Khoản cộng / trừ</Button>}
             {draft && canEdit && share && <Button size="sm" icon={<ReceiptText aria-hidden="true" />} onClick={() => setDialog({ kind: "expense" })}>Chi phí chung</Button>}
             {draft && owner && (
-              <Button size="sm" variant="primary" icon={<Lock aria-hidden="true" />} disabled={view.closeBlockers.length > 0} pending={close.pending} status={close.status}
-                onClick={async () => { const next = await close.run(() => payrollApi.close(centerId, month)); if (next) done(next, `Đã chốt ${formatMonth(month).toLowerCase()}.`); }}>
+              <Button size="sm" variant="primary" icon={<Lock aria-hidden="true" />} disabled={view.closeBlockers.length > 0}
+                onClick={() => setDialog({ kind: "close" })}>
                 Chốt tháng
               </Button>
             )}
@@ -378,6 +378,18 @@ function MonthView({ month, onChanged }: { month: string; onChanged: () => void 
         onConfirm={async (note) => { if (dialog?.kind === "resolve") done(await payrollApi.resolveDispute(centerId, dialog.id, note), "Đã xử lý báo sai."); }}>
         {dialog?.kind === "resolve" && <p>“{dialog.message}”. Sửa số liệu (điểm danh, khoản cộng/trừ) trước, rồi ghi câu trả lời.</p>}
       </ReasonDialog>
+      <ConfirmDialog open={dialog?.kind === "close"} title={`Chốt ${formatMonth(month).toLowerCase()}?`} confirmLabel="Chốt tháng" onClose={() => setDialog(null)}
+        onConfirm={async () => done(await payrollApi.close(centerId, month), `Đã chốt ${formatMonth(month).toLowerCase()}.`)}>
+        <p>Số liệu tháng này sẽ được khoá. Thay đổi về sau được cộng hoặc trừ vào tháng kế tiếp.</p>
+        {(monthRunning || view.unsubmitted.length > 0) && (
+          <Notice tone="warning" title="Có thể bạn đang chốt sớm">
+            <ul className="plain-list">
+              {monthRunning && <li>Tháng này chưa kết thúc: các buổi còn lại sẽ tính vào tháng sau.</li>}
+              {view.unsubmitted.length > 0 && <li>{view.unsubmitted.length} buổi đã dạy chưa nộp phiếu điểm danh nên chưa được tính tiền.</li>}
+            </ul>
+          </Notice>
+        )}
+      </ConfirmDialog>
       <ReasonDialog open={dialog?.kind === "reopen"} title={`Mở lại ${formatMonth(month).toLowerCase()}?`} confirmLabel="Mở lại tháng" variant="danger" minLength={3} maxLength={300}
         onClose={() => setDialog(null)}
         onConfirm={async (reason) => done(await payrollApi.reopen(centerId, month, reason), "Đã mở lại tháng; số liệu tính lại theo dữ liệu hiện tại.")}>
