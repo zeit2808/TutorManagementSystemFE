@@ -968,6 +968,9 @@ export interface Receipt {
   amount: number;
   allocated: number;
   credit: number;
+  /** Set aside for refunds not paid out yet. */
+  held: number;
+  refunded: number;
   receivedOn: IsoDate;
   note: string | null;
   createdAtUtc: IsoDateTime;
@@ -1021,8 +1024,82 @@ export interface PaymentIntent {
   /** EMVCo text the client draws as the QR code. */
   qrPayload: string;
   bank: BankAccount;
+  /** Charges, or TopUp for money paid ahead. */
+  purpose: "Charges" | "TopUp";
   chargeIds: Guid[];
   expiresAtUtc: IsoDateTime;
+}
+
+export type BalanceKind = "Opening" | "Deposit" | "Charge" | "ChargeBack" | "DepositVoid" | "MergeOut" | "MergeIn" | "RefundHold" | "RefundRelease" | "RefundPaid";
+export type BalanceFilter = "All" | "Money" | "Tuition" | "Refunds";
+
+/** One line of a student's balance history. Reason, actor and bank reference are only sent to the center. */
+export interface BalanceLine {
+  id: Guid;
+  seq: number;
+  atUtc: IsoDateTime;
+  kind: BalanceKind;
+  cause?: "Reduction" | "LeavingCredit" | "Discount" | "Rejoin" | "ReceiptVoided" | null;
+  availableDelta: number;
+  heldDelta: number;
+  availableAfter: number;
+  heldAfter: number;
+  receiptId?: Guid | null;
+  receiptNumber?: string | null;
+  method?: PaymentMethod | null;
+  source?: ReceiptSource | null;
+  receivedOn?: IsoDate | null;
+  bankReference?: string | null;
+  className?: string | null;
+  cycleNumber?: number | null;
+  periodStart?: IsoDate | null;
+  periodEnd?: IsoDate | null;
+  refundId?: Guid | null;
+  refundNumber?: string | null;
+  reason?: string | null;
+  actorName?: string | null;
+}
+
+export interface BalanceHistory extends TuitionPage<BalanceLine> {
+  available: number;
+  held: number;
+}
+
+export type RefundStatus = "Requested" | "Approved" | "Paid" | "Rejected" | "Withdrawn";
+export type RefundFilter = "All" | "Requested" | "Approved" | "Done";
+
+export interface Refund {
+  id: Guid;
+  numberText: string;
+  studentId: Guid;
+  studentCode: string;
+  studentName: string;
+  amount: number;
+  method: PaymentMethod;
+  status: RefundStatus;
+  reason: string;
+  bankBin?: string | null;
+  accountLast4?: string | null;
+  requestedByStudent: boolean;
+  requestedByName?: string | null;
+  createdAtUtc: IsoDateTime;
+  approvedByName?: string | null;
+  approvedAtUtc?: IsoDateTime | null;
+  paidByName?: string | null;
+  paidAtUtc?: IsoDateTime | null;
+  paidOn?: IsoDate | null;
+  paymentNote?: string | null;
+  closedByName?: string | null;
+  closedAtUtc?: IsoDateTime | null;
+  closeReason?: string | null;
+}
+
+/** Owner only, while the refund is approved: the parent's full account and the QR code to send the money. */
+export interface RefundTransfer {
+  amount: number;
+  bank: BankAccount;
+  transferContent: string;
+  qrPayload: string;
 }
 
 export interface StudentTuition {
@@ -1036,7 +1113,10 @@ export interface StudentTuition {
   hasAccount: boolean;
   owed: number;
   overdue: number;
+  /** Balance that can pay tuition or be refunded. */
   credit: number;
+  /** Balance set aside for refunds in progress. */
+  held: number;
   transferContent: string;
   bank: BankAccount | null;
   classes: StudentClassCycle[];
@@ -1121,6 +1201,8 @@ export interface TuitionSummary {
   unpaidCharges: number;
   collectedThisMonth: number;
   credit: number;
+  held: number;
+  refundedThisMonth: number;
   classesWithoutFee: number;
   today: IsoDate;
 }
@@ -1233,6 +1315,8 @@ export interface PayrollLine {
 export interface PayrollPool {
   collected: number;
   prepaid: number;
+  /** Collected that month and given back to parents since. */
+  refunded: number;
   unassigned: number;
   expenses: number;
   distributable: number;

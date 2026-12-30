@@ -186,7 +186,7 @@ function MonthView({ month, onChanged }: { month: string; onChanged: () => void 
       {share && view.pool && (
         <dl className="money-strip money-strip-5" aria-label="Tiền của tháng">
           <div><dt>Thu trong tháng</dt><dd>{formatMoney(view.pool.collected)}</dd><span>Biên lai theo ngày thu</span></div>
-          <div><dt>Đóng trước, chưa chia</dt><dd>{formatMoney(view.pool.prepaid)}</dd><span>Chia khi trừ vào kỳ học phí</span></div>
+          <div><dt>Đóng trước, chưa chia</dt><dd>{formatMoney(view.pool.prepaid)}</dd><span>Chia khi trừ vào kỳ học phí{view.pool.refunded > 0 ? `; đã hoàn phụ huynh ${formatMoney(view.pool.refunded)}` : ""}</span></div>
           <div className={view.pool.unassigned > 0 ? "is-warning" : undefined}><dt>Chưa phân bổ</dt><dd>{formatMoney(view.pool.unassigned)}</dd><span>Kỳ chưa có buổi dạy nào tính được</span></div>
           <div><dt>Chi phí chung</dt><dd>{formatMoney(view.pool.expenses)}</dd><span>Trừ trước khi chia</span></div>
           <div className={view.pool.distributable < 0 ? "is-danger" : undefined}><dt>Còn lại để chia</dt><dd>{formatMoney(view.pool.distributable)}</dd><span>Theo lớp, theo giờ dạy</span></div>

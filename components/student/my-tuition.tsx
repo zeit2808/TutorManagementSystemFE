@@ -9,6 +9,7 @@ import { formatIsoDate, formatMoney, formatPeriod } from "@/lib/format";
 import { missedKindLabels, paymentMethodLabels } from "@/lib/labels";
 import { ChargeBadge } from "@/components/center/tuition";
 import { PaymentQr } from "@/components/center/payment-qr";
+import { BalancePanel } from "@/components/tuition/balance";
 import { EmptyState, ErrorNotice, Notice, PageHeader, Panel, SkeletonRows, Button } from "@/components/ui/primitives";
 
 /** H14: what to pay in every center, how to transfer, and what was paid (read only). */
@@ -25,7 +26,7 @@ export function MyTuitionPage() {
       <ErrorNotice error={tuition.error} onReload={() => void tuition.reload()} />
       {!data ? <Panel><SkeletonRows rows={4} columns={4} /></Panel> : data.centers.length === 0 ? (
         <Panel><EmptyState icon={<WalletCards aria-hidden="true" />} title="Chưa có học phí">Khi lớp bạn học đặt học phí, các khoản cần đóng sẽ hiện ở đây.</EmptyState></Panel>
-      ) : data.centers.map((center) => <CenterTuition key={center.centerId} center={center} />)}
+      ) : data.centers.map((center) => <CenterTuition key={`${center.centerId}-${center.studentId}`} center={center} onChanged={() => void tuition.reload()} />)}
     </>
   );
 }
@@ -44,14 +45,15 @@ export function TuitionReminderNotice() {
   );
 }
 
-function CenterTuition({ center }: { center: StudentTuition }) {
+function CenterTuition({ center, onChanged }: { center: StudentTuition; onChanged: () => void }) {
   const [showQr, setShowQr] = useState(center.owed > 0);
   return (
+    <>
     <Panel title={center.centerName} description={center.studentName}>
       <dl className="money-strip money-strip-3">
         <div className={center.owed > 0 ? "is-warning" : undefined}><dt>Còn phải đóng</dt><dd>{formatMoney(center.owed)}</dd></div>
         <div className={center.overdue > 0 ? "is-danger" : undefined}><dt>Quá hạn</dt><dd>{formatMoney(center.overdue)}</dd></div>
-        <div><dt>Số dư</dt><dd>{formatMoney(center.credit)}</dd></div>
+        <div><dt>Số dư học phí</dt><dd>{formatMoney(center.credit)}</dd>{center.held > 0 && <span>Đang giữ để hoàn {formatMoney(center.held)}</span>}</div>
       </dl>
       {center.owed > 0 && center.bank && (
         <div className="qr-row">
@@ -102,5 +104,7 @@ function CenterTuition({ center }: { center: StudentTuition }) {
         </>
       )}
     </Panel>
+    <BalancePanel account={center} onChanged={onChanged} />
+    </>
   );
 }

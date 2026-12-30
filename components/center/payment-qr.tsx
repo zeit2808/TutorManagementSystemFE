@@ -16,7 +16,7 @@ function qrImage(payload: string) {
   return `data:image/svg+xml,${encodeURIComponent(qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true }))}`;
 }
 
-function QrCard({ intent, note }: { intent: PaymentIntent; note?: ReactNode }) {
+export function QrCard({ intent, note }: { intent: Pick<PaymentIntent, "qrPayload" | "amount" | "bank" | "transferContent"> & { expiresAtUtc?: string }; note?: ReactNode }) {
   const image = useMemo(() => qrImage(intent.qrPayload), [intent.qrPayload]);
   return (
     <div className="qr-box">
@@ -25,7 +25,7 @@ function QrCard({ intent, note }: { intent: PaymentIntent; note?: ReactNode }) {
       <p><strong>{formatMoney(intent.amount)}</strong></p>
       <p className="cell-note">{bankName(intent.bank.bankBin)} · {intent.bank.accountNumber} · {intent.bank.accountName}</p>
       <p className="cell-note">Nội dung: <code className="code">{intent.transferContent}</code></p>
-      <p className="cell-note">Giữ nguyên số tiền và nội dung khi chuyển. Mã dùng đến {formatDateTime(intent.expiresAtUtc)}.</p>
+      <p className="cell-note">Giữ nguyên số tiền và nội dung khi chuyển.{intent.expiresAtUtc && ` Mã dùng đến ${formatDateTime(intent.expiresAtUtc)}.`}</p>
       {note && <p className="cell-note">{note}</p>}
     </div>
   );

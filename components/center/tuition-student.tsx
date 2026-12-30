@@ -7,6 +7,7 @@ import { useAction, useResource } from "@/lib/hooks/use-resource";
 import { formatDateTime, formatIsoDate, formatMoney, formatPeriod, formatPhone, newUuid, todayIso } from "@/lib/format";
 import { paymentMethodLabels } from "@/lib/labels";
 import { PaymentQr } from "./payment-qr";
+import { BalancePanel } from "@/components/tuition/balance";
 import { Badge, Button, Dialog, EmptyState, ErrorNotice, Field, Notice, PageHeader, Panel, Segmented, SkeletonRows, BackButton, ButtonLink } from "@/components/ui/primitives";
 import { ConfirmDialog } from "@/components/ui/reason-dialog";
 import { RoleGate, useCenter } from "./center-frame";
@@ -48,7 +49,7 @@ function Inner({ studentId, payChargeId }: { studentId: string; payChargeId?: st
           <dl className="money-strip money-strip-3">
             <div className={data.owed > 0 ? "is-warning" : undefined}><dt>Còn phải đóng</dt><dd>{formatMoney(data.owed)}</dd></div>
             <div className={data.overdue > 0 ? "is-danger" : undefined}><dt>Trong đó quá hạn</dt><dd>{formatMoney(data.overdue)}</dd></div>
-            <div><dt>Số dư (đóng trước)</dt><dd>{formatMoney(data.credit)}</dd></div>
+            <div><dt>Số dư học phí</dt><dd>{formatMoney(data.credit)}</dd>{data.held > 0 && <span>Đang giữ để hoàn {formatMoney(data.held)}</span>}</div>
           </dl>
           <div className="detail-grid detail-grid-wide">
             <div className="stack">
@@ -101,6 +102,8 @@ function Inner({ studentId, payChargeId }: { studentId: string; payChargeId?: st
                             <td>
                               {item.lines.map((line) => <p className="cell-note" key={line.chargeId}>{line.className} kỳ {line.cycleNumber}: {formatMoney(line.amount)}</p>)}
                               {item.credit > 0 && <p className="cell-note">Số dư: {formatMoney(item.credit)}</p>}
+                              {item.held > 0 && <p className="cell-note">Đang giữ để hoàn: {formatMoney(item.held)}</p>}
+                              {item.refunded > 0 && <p className="cell-note">Đã hoàn: {formatMoney(item.refunded)}</p>}
                               {item.voidReason && <p className="cell-note">Lý do huỷ: {item.voidReason}</p>}
                             </td>
                             <td className="col-actions">
@@ -114,6 +117,8 @@ function Inner({ studentId, payChargeId }: { studentId: string; payChargeId?: st
                   </div>
                 )}
               </Panel>
+
+              <BalancePanel account={data} centerId={centerId} onChanged={reload} />
 
               {data.discounts.length > 0 && (
                 <Panel title="Miễn giảm">
@@ -363,6 +368,8 @@ function ReceiptPrint({ receiptId }: { receiptId: string }) {
               {data.lines.map((line) => (
                 <tr key={line.chargeId}><td>Học phí {line.className} · kỳ {line.cycleNumber} ({formatPeriod(line.periodStart, line.periodEnd)})</td><td className="num">{formatMoney(line.amount)}</td></tr>
               ))}
+              {data.held > 0 && <tr><td>Số dư đang giữ để hoàn</td><td className="num">{formatMoney(data.held)}</td></tr>}
+              {data.refunded > 0 && <tr><td>Đã hoàn lại cho phụ huynh</td><td className="num">{formatMoney(data.refunded)}</td></tr>}
               {data.credit > 0 && <tr><td>Đóng trước (số dư cho kỳ sau)</td><td className="num">{formatMoney(data.credit)}</td></tr>}
             </tbody>
             <tfoot><tr><th>Tổng cộng</th><th className="num">{formatMoney(data.amount)}</th></tr></tfoot>
