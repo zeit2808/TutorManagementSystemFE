@@ -23,8 +23,9 @@ import { Badge, Button, Dialog, EmptyState, ErrorNotice, Field, Notice, PageHead
 import { ReasonDialog } from "@/components/ui/reason-dialog";
 import { RoleGate, useCenter } from "./center-frame";
 import { AutoPayTab, TransfersTab } from "./payments";
+import { RefundsTab } from "./refunds";
 
-type Tab = "charges" | "receipts" | "transfers" | "fees" | "autopay" | "settings";
+type Tab = "charges" | "receipts" | "transfers" | "refunds" | "fees" | "autopay" | "settings";
 
 /** Tuition for the center (docs/HOC-PHI.md): who owes what, receipts, class fees and settings. */
 export function TuitionWorkspace() {
@@ -50,6 +51,7 @@ function Inner() {
             { value: "charges", label: "Công nợ" },
             { value: "receipts", label: "Biên lai" },
             { value: "transfers", label: "Chuyển khoản" },
+            { value: "refunds", label: "Hoàn tiền" },
             { value: "fees", label: "Học phí lớp" },
             ...(canManage ? [{ value: "autopay" as const, label: "Thanh toán tự động" }] : []),
             { value: "settings", label: "Cài đặt" },
@@ -65,6 +67,7 @@ function Inner() {
       {tab === "charges" && <ChargesTab onChanged={refresh} />}
       {tab === "receipts" && <ReceiptsTab onChanged={refresh} onOpenTransfers={() => setTab("transfers")} />}
       {tab === "transfers" && <TransfersTab onChanged={refresh} />}
+      {tab === "refunds" && <RefundsTab onChanged={refresh} />}
       {tab === "autopay" && canManage && <AutoPayTab />}
       {tab === "fees" && <FeesTab onChanged={refresh} />}
       {tab === "settings" && <SettingsTab />}
@@ -77,8 +80,8 @@ export function SummaryStrip({ summary }: { summary: TuitionSummary | undefined 
     <dl className="money-strip" aria-label="Tổng quan học phí">
       <div><dt>Còn phải thu</dt><dd>{summary ? formatMoney(summary.owed) : "…"}</dd><span>{summary ? `${summary.unpaidCharges} khoản chưa đủ` : ""}</span></div>
       <div className={summary && summary.overdue > 0 ? "is-danger" : undefined}><dt>Quá hạn</dt><dd>{summary ? formatMoney(summary.overdue) : "…"}</dd><span>{summary ? `${summary.overdueStudents} học sinh` : ""}</span></div>
-      <div><dt>Đã thu tháng này</dt><dd>{summary ? formatMoney(summary.collectedThisMonth) : "…"}</dd><span>Theo ngày thu trên biên lai</span></div>
-      <div><dt>Số dư của học sinh</dt><dd>{summary ? formatMoney(summary.credit) : "…"}</dd><span>Tiền đóng trước, tự trừ kỳ sau</span></div>
+      <div><dt>Đã thu tháng này</dt><dd>{summary ? formatMoney(summary.collectedThisMonth) : "…"}</dd><span>{summary && summary.refundedThisMonth > 0 ? `Đã hoàn lại ${formatMoney(summary.refundedThisMonth)}` : "Theo ngày thu trên biên lai"}</span></div>
+      <div><dt>Số dư đang giữ hộ</dt><dd>{summary ? formatMoney(summary.credit + summary.held) : "…"}</dd><span>{summary && summary.held > 0 ? `Trong đó ${formatMoney(summary.held)} chờ hoàn` : "Tiền đóng trước, tự trừ kỳ sau"}</span></div>
     </dl>
   );
 }
@@ -397,6 +400,8 @@ function ReceiptsTab({ onChanged, onOpenTransfers }: { onChanged: () => void; on
                     <td>
                       {item.lines.map((line) => <p className="cell-note" key={line.chargeId}>{line.className} kỳ {line.cycleNumber}: {formatMoney(line.amount)}</p>)}
                       {item.credit > 0 && <p className="cell-note">Số dư: {formatMoney(item.credit)}</p>}
+                      {item.held > 0 && <p className="cell-note">Đang giữ để hoàn: {formatMoney(item.held)}</p>}
+                      {item.refunded > 0 && <p className="cell-note">Đã hoàn: {formatMoney(item.refunded)}</p>}
                       {item.voidReason && <p className="cell-note">Lý do huỷ: {item.voidReason}</p>}
                     </td>
                     <td className="col-muted">{item.createdByName ?? "—"}<p className="cell-note">{formatDateTime(item.createdAtUtc)}</p></td>

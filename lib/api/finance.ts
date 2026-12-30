@@ -1,5 +1,7 @@
 import { apiRequest } from "./http";
 import type {
+  BalanceFilter,
+  BalanceHistory,
   BankTransfer,
   BankTransferFilter,
   ChargeFilter,
@@ -15,6 +17,9 @@ import type {
   PaymentProvider,
   PaymentProviderMode,
   Receipt,
+  Refund,
+  RefundFilter,
+  RefundTransfer,
   ShadowReport,
   StudentTuition,
   TuitionCharge,
@@ -39,6 +44,24 @@ export interface AddDiscountInput {
   fromDate: IsoDate;
   toDate?: IsoDate | null;
   reason: string;
+}
+
+export interface BalanceQuery {
+  kind?: BalanceFilter;
+  from?: IsoDate;
+  to?: IsoDate;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface RefundInput {
+  amount: number;
+  method: PaymentMethod;
+  reason: string;
+  requestId: Guid;
+  bankBin?: string;
+  accountNumber?: string;
+  accountName?: string;
 }
 
 /** Tuition (docs/HOC-PHI.md). Teachers get 403 on every center route. */
@@ -125,6 +148,50 @@ export const financeApi = {
   },
   retryTransfer(centerId: Guid, transferId: Guid, expectedVersion: number) {
     return apiRequest<BankTransfer>(`/centers/${centerId}/bank-transactions/${transferId}/retry`, { method: "POST", body: { expectedVersion } });
+  },
+  // ---------------- student balance (docs/SO-DU-HOC-SINH-KE-HOACH.md) ----------------
+  balance(centerId: Guid, studentId: Guid, query: BalanceQuery = {}) {
+    return apiRequest<BalanceHistory>(`/centers/${centerId}/students/${studentId}/balance`, { query: { ...query } });
+  },
+  createTopUp(centerId: Guid, studentId: Guid, amount: number) {
+    return apiRequest<PaymentIntent>(`/centers/${centerId}/students/${studentId}/top-ups`, { method: "POST", body: { amount } });
+  },
+  requestRefund(centerId: Guid, studentId: Guid, input: RefundInput) {
+    return apiRequest<Refund>(`/centers/${centerId}/students/${studentId}/refunds`, { method: "POST", body: input });
+  },
+  refunds(centerId: Guid, query: { status?: RefundFilter; studentId?: Guid; page?: number; pageSize?: number } = {}) {
+    return apiRequest<TuitionPage<Refund>>(`/centers/${centerId}/refunds`, { query });
+  },
+  approveRefund(centerId: Guid, refundId: Guid) {
+    return apiRequest<Refund>(`/centers/${centerId}/refunds/${refundId}/approve`, { method: "POST" });
+  },
+  rejectRefund(centerId: Guid, refundId: Guid, reason: string) {
+    return apiRequest<Refund>(`/centers/${centerId}/refunds/${refundId}/reject`, { method: "POST", body: { reason } });
+  },
+  /** After approval: owner only, and only when nothing has been transferred. */
+  withdrawRefund(centerId: Guid, refundId: Guid, input: { reason: string; confirmNotTransferred: boolean }) {
+    return apiRequest<Refund>(`/centers/${centerId}/refunds/${refundId}/withdraw`, { method: "POST", body: input });
+  },
+  refundTransfer(centerId: Guid, refundId: Guid) {
+    return apiRequest<RefundTransfer>(`/centers/${centerId}/refunds/${refundId}/transfer`);
+  },
+  confirmRefundPaid(centerId: Guid, refundId: Guid, input: { paidOn: IsoDate; note?: string; currentPassword: string }) {
+    return apiRequest<Refund>(`/centers/${centerId}/refunds/${refundId}/paid`, { method: "POST", body: input });
+  },
+  myBalance(studentId: Guid, query: BalanceQuery = {}) {
+    return apiRequest<BalanceHistory>(`/me/tuition/students/${studentId}/balance`, { query: { ...query } });
+  },
+  createMyTopUp(studentId: Guid, amount: number) {
+    return apiRequest<PaymentIntent>(`/me/tuition/students/${studentId}/top-ups`, { method: "POST", body: { amount } });
+  },
+  myRefunds(studentId: Guid, query: { page?: number; pageSize?: number } = {}) {
+    return apiRequest<TuitionPage<Refund>>(`/me/tuition/students/${studentId}/refunds`, { query });
+  },
+  requestMyRefund(studentId: Guid, input: RefundInput) {
+    return apiRequest<Refund>(`/me/tuition/students/${studentId}/refunds`, { method: "POST", body: input });
+  },
+  withdrawMyRefund(studentId: Guid, refundId: Guid) {
+    return apiRequest<Refund>(`/me/tuition/students/${studentId}/refunds/${refundId}/withdraw`, { method: "POST" });
   },
   myTuition() {
     return apiRequest<MyTuition>(`/me/tuition`);

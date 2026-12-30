@@ -130,6 +130,14 @@ export const paymentMethodLabels: Record<string, string> = {
   BankTransfer: "Chuyển khoản",
 };
 
+export const refundStatus: Record<string, { label: string; tone: "neutral" | "success" | "warning" | "danger" | "info" }> = {
+  Requested: { label: "Chờ duyệt", tone: "warning" },
+  Approved: { label: "Chờ chuyển tiền", tone: "info" },
+  Paid: { label: "Đã hoàn", tone: "success" },
+  Rejected: { label: "Không duyệt", tone: "danger" },
+  Withdrawn: { label: "Đã rút lại", tone: "neutral" },
+};
+
 /** Roles that see tuition (H13): everyone but teachers. */
 export const FINANCE_ROLES = new Set(["CenterOwner", "CenterAdmin", "Staff"]);
 
