@@ -28,17 +28,17 @@ import { RefundsTab } from "./refunds";
 type Tab = "charges" | "receipts" | "transfers" | "refunds" | "fees" | "autopay" | "settings";
 
 /** Tuition for the center (docs/HOC-PHI.md): who owes what, receipts, class fees and settings. */
-export function TuitionWorkspace() {
+export function TuitionWorkspace({ initialTab }: { initialTab?: Tab }) {
   return (
     <RoleGate need="finance">
-      <Inner />
+      <Inner initialTab={initialTab} />
     </RoleGate>
   );
 }
 
-function Inner() {
+function Inner({ initialTab }: { initialTab?: Tab }) {
   const { centerId, canManage } = useCenter();
-  const [tab, setTab] = useState<Tab>("charges");
+  const [tab, setTab] = useState<Tab>(initialTab ?? "charges");
   const summary = useResource(() => financeApi.summary(centerId), [centerId]);
   const refresh = () => void summary.reload();
   return (
@@ -428,16 +428,17 @@ export function VoidReceiptDialog({ receipt, onClose, onDone }: { receipt: Recei
     <ReasonDialog
       open={Boolean(receipt)}
       title={`Huỷ biên lai ${receipt?.numberText ?? ""}?`}
-      description={receipt ? `${formatMoney(receipt.amount)} của ${receipt.studentName}. Biên lai vẫn được giữ kèm lý do; số tiền không còn được tính, các khoản đã trả bằng biên lai này quay lại thành nợ.` : undefined}
+      description={receipt ? `${formatMoney(receipt.amount)} của ${receipt.studentName}. Biên lai vẫn được giữ kèm lý do; số tiền không còn được tính, các khoản đã trả bằng biên lai này quay lại thành nợ. Mọi chủ trung tâm nhận email về lần huỷ này.` : undefined}
       confirmLabel="Huỷ biên lai"
       variant="danger"
       minLength={3}
       maxLength={300}
       placeholder="Ví dụ: Ghi nhầm số tiền"
       onClose={onClose}
-      onConfirm={async (reason) => {
+      askPassword
+      onConfirm={async (reason, currentPassword) => {
         if (!receipt) return;
-        await financeApi.voidReceipt(centerId, receipt.id, reason);
+        await financeApi.voidReceipt(centerId, receipt.id, { reason, currentPassword });
         onDone();
       }}
     />

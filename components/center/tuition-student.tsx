@@ -182,6 +182,8 @@ function PaymentPanel({ account, payChargeId, onDone }: { account: StudentTuitio
   const [note, setNote] = useState("");
   const [requestId, setRequestId] = useState(newUuid());
   const [touched, setTouched] = useState(false);
+  // The bank feed books transfers itself; the server refuses one written by hand.
+  const automatic = method === "BankTransfer" && account.transfersAreAutomatic;
   const amountError = amount <= 0 ? "Nhập số tiền đã nhận." : null;
 
   function toggle(id: string) {
@@ -192,7 +194,7 @@ function PaymentPanel({ account, payChargeId, onDone }: { account: StudentTuitio
 
   async function submit() {
     setTouched(true);
-    if (amountError) return;
+    if (amountError || automatic) return;
     const receipt = await action.run(() => financeApi.recordPayment(centerId, account.studentId, {
       amount, method, receivedOn, payerName: payer.trim() || undefined, note: note.trim() || undefined,
       chargeIds: selected, requestId,
@@ -220,9 +222,11 @@ function PaymentPanel({ account, payChargeId, onDone }: { account: StudentTuitio
             ))}
           </fieldset>
         )}
-        <Field label="Số tiền nhận (đ)" required error={touched ? amountError : null} hint={amount > 0 ? formatMoney(amount) : undefined}>
-          {(id, describedBy) => <input id={id} type="number" min={0} step={1000} value={amount} aria-describedby={describedBy} onChange={(event) => setAmount(Math.max(0, Number(event.target.value) || 0))} />}
-        </Field>
+        {!automatic && (
+          <Field label="Số tiền nhận (đ)" required error={touched ? amountError : null} hint={amount > 0 ? formatMoney(amount) : undefined}>
+            {(id, describedBy) => <input id={id} type="number" min={0} step={1000} value={amount} aria-describedby={describedBy} onChange={(event) => setAmount(Math.max(0, Number(event.target.value) || 0))} />}
+          </Field>
+        )}
         <Segmented label="Hình thức" value={method} onChange={setMethod} options={[{ value: "Cash", label: "Tiền mặt" }, { value: "BankTransfer", label: "Chuyển khoản" }]} />
         {method === "BankTransfer" && (!account.bank ? (
           <Notice tone="info">Chưa có tài khoản ngân hàng: chủ hoặc quản lý thêm ở Học phí → Cài đặt để hiện mã QR.</Notice>
@@ -231,20 +235,29 @@ function PaymentPanel({ account, payChargeId, onDone }: { account: StudentTuitio
         ) : (
           <PaymentQr load={() => financeApi.createPaymentIntent(centerId, account.studentId, selected)}
             deps={[centerId, account.studentId, selected, account.owed]}
-            note="Số tiền trên mã tính theo các kỳ đã chọn, không theo ô Số tiền nhận." />
+            note={automatic ? undefined : "Số tiền trên mã tính theo các kỳ đã chọn, không theo ô Số tiền nhận."} />
         ))}
-        <div className="form-grid">
-          <Field label="Ngày nhận">
-            {(id) => <input id={id} type="date" value={receivedOn} max={todayIso()} onChange={(event) => setReceivedOn(event.target.value)} />}
-          </Field>
-          <Field label="Người nộp">
-            {(id) => <input id={id} value={payer} maxLength={150} onChange={(event) => setPayer(event.target.value)} />}
-          </Field>
-          <Field label="Ghi chú" className="field-wide">
-            {(id) => <input id={id} value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} />}
-          </Field>
-        </div>
-        <Button type="submit" variant="primary" icon={<Coins aria-hidden="true" />} pending={action.pending} status={action.status}>Ghi biên lai {amount > 0 ? formatMoney(amount) : ""}</Button>
+        {automatic ? (
+          <>
+            <Notice tone="info" title="Chuyển khoản tự ghi biên lai">Tiền vào tài khoản là biên lai tự có, không cần ghi tay. Đừng ghi khoản chuyển khoản thành tiền mặt: tiền sẽ bị tính hai lần.</Notice>
+            <ButtonLink href={`/centers/${centerId}/tuition?tab=transfers`}>Phụ huynh đã chuyển mà chưa thấy? Xem Chuyển khoản</ButtonLink>
+          </>
+        ) : (
+          <>
+            <div className="form-grid">
+              <Field label="Ngày nhận">
+                {(id) => <input id={id} type="date" value={receivedOn} max={todayIso()} onChange={(event) => setReceivedOn(event.target.value)} />}
+              </Field>
+              <Field label="Người nộp">
+                {(id) => <input id={id} value={payer} maxLength={150} onChange={(event) => setPayer(event.target.value)} />}
+              </Field>
+              <Field label="Ghi chú" className="field-wide">
+                {(id) => <input id={id} value={note} maxLength={300} onChange={(event) => setNote(event.target.value)} />}
+              </Field>
+            </div>
+            <Button type="submit" variant="primary" icon={<Coins aria-hidden="true" />} pending={action.pending} status={action.status}>Ghi biên lai {amount > 0 ? formatMoney(amount) : ""}</Button>
+          </>
+        )}
         <ErrorNotice error={action.error} onDismiss={action.clearError} />
       </form>
     </Panel>
