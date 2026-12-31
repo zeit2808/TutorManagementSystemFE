@@ -135,7 +135,7 @@ export const errorMessages: Record<string, string> = {
   tuition_nothing_to_pay: "Học sinh không còn khoản nào cần đóng.",
   tuition_bank_owner_only: "Chỉ chủ trung tâm đổi được tài khoản nhận học phí.",
   payment_invalid_password: "Mật khẩu không đúng, hoặc đã thử sai quá nhiều lần. Thử lại sau ít phút.",
-  payment_password_required: "Tài khoản này chỉ đăng nhập bằng Google. Hãy đặt mật khẩu (Quên mật khẩu) trước khi đổi cài đặt thanh toán.",
+  payment_password_required: "Tài khoản này chỉ đăng nhập bằng Google. Hãy đặt mật khẩu (Quên mật khẩu) để làm được các thao tác về tiền.",
   payment_token_in_use: "API token SePay này đã được kết nối với một trung tâm khác.",
   payment_auto_not_available: "Chỉ bật được Tự động sau khi đã chạy thử (Shadow). Hãy chạy thử và xem báo cáo so sánh trước.",
   payment_not_pulling: "Chưa kết nối SePay hoặc đang Tắt. Kết nối ở chế độ Chạy thử trước.",

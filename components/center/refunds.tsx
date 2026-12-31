@@ -67,8 +67,8 @@ export function RefundsTab({ onChanged }: { onChanged: () => void }) {
         </>
       )}
       {step?.action === "approve" && (
-        <ConfirmDialog open title={`Duyệt hoàn ${formatMoney(step.refund.amount)}?`} confirmLabel="Duyệt" onClose={() => setStep(null)}
-          onConfirm={async () => { await financeApi.approveRefund(centerId, step.refund.id); done(); }}>
+        <ConfirmDialog open title={`Duyệt hoàn ${formatMoney(step.refund.amount)}?`} confirmLabel="Duyệt" askPassword onClose={() => setStep(null)}
+          onConfirm={async (password) => { await financeApi.approveRefund(centerId, step.refund.id, password); done(); }}>
           Hoàn cho {step.refund.studentName}. Lý do: {step.refund.reason}. Duyệt xong bạn chuyển tiền rồi quay lại xác nhận; hệ thống không tự chuyển tiền.
         </ConfirmDialog>
       )}
@@ -86,7 +86,7 @@ export function RefundsTab({ onChanged }: { onChanged: () => void }) {
 function RefundNotes({ refund }: { refund: Refund }) {
   if (refund.status === "Paid") return <p className="cell-note">Ngày {formatIsoDate(refund.paidOn)}{refund.paidByName && ` · ${refund.paidByName}`} · {refund.method === "Cash" ? "tiền mặt" : "chưa đối chiếu ngân hàng"}{refund.paymentNote && ` · ${refund.paymentNote}`}</p>;
   if (refund.closeReason) return <p className="cell-note">{refund.closeReason}{refund.closedByName && ` · ${refund.closedByName}`}</p>;
-  if (refund.status === "Approved") return <p className="cell-note">Duyệt {formatDateTime(refund.approvedAtUtc)}</p>;
+  if (refund.status === "Approved") return <p className="cell-note">Duyệt {formatDateTime(refund.approvedAtUtc)}. Chưa trả thì chủ trung tâm được email nhắc sau 2 ngày.</p>;
   return null;
 }
 

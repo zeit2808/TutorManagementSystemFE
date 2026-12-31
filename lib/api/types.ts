@@ -1119,6 +1119,8 @@ export interface StudentTuition {
   held: number;
   transferContent: string;
   bank: BankAccount | null;
+  /** Center view: SePay books transfers itself, so staff cannot record one by hand. */
+  transfersAreAutomatic: boolean;
   classes: StudentClassCycle[];
   charges: TuitionCharge[];
   receipts: Receipt[];

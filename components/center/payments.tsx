@@ -32,7 +32,7 @@ const modeHelp: Record<PaymentProviderMode, string> = {
 };
 const reviewLabels: Record<string, string> = {
   NoCode: "Không có mã", UnknownCode: "Mã sai hoặc không có", AmbiguousCode: "Nhiều mã / nhiều học sinh",
-  VoidedReceipt: "Biên lai đã huỷ", TooLarge: "Số tiền quá lớn",
+  VoidedReceipt: "Biên lai đã huỷ", TooLarge: "Số tiền quá lớn", Reopened: "Đã mở lại từ Bỏ qua",
 };
 const ignoreLabels: Record<string, string> = {
   OtherAccount: "Tài khoản khác", Duplicate: "Bản trùng", NotTuition: "Không phải học phí", BeforeAuto: "Trước khi bật Tự động",
@@ -241,10 +241,11 @@ export function TransfersTab({ onChanged }: { onChanged: () => void }) {
   const [page, setPage] = useState(1);
   const [assigning, setAssigning] = useState<BankTransfer | null>(null);
   const [ignoring, setIgnoring] = useState<BankTransfer | null>(null);
+  const [reopening, setReopening] = useState<BankTransfer | null>(null);
   const [holding, setHolding] = useState<{ transfer: BankTransfer; duplicate: boolean } | null>(null);
   const retry = useAction();
   const list = useResource(() => financeApi.bankTransfers(centerId, { status, page, pageSize: 25 }), [centerId, status, page]);
-  const done = () => { setAssigning(null); setIgnoring(null); setHolding(null); void list.reload(); onChanged(); };
+  const done = () => { setAssigning(null); setIgnoring(null); setReopening(null); setHolding(null); void list.reload(); onChanged(); };
   const data = list.data;
   return (
     <Panel flush>
@@ -280,6 +281,7 @@ export function TransfersTab({ onChanged }: { onChanged: () => void }) {
                     <td className="col-actions">
                       {item.status === "NeedsReview" && <Button size="sm" variant="primary" icon={<UserCheck aria-hidden="true" />} onClick={() => setAssigning(item)}>Gán</Button>}
                       {canManage && (item.status === "NeedsReview" || item.status === "Failed") && <Button size="sm" variant="ghost" onClick={() => setIgnoring(item)}>Bỏ qua</Button>}
+                      {canManage && item.status === "Ignored" && item.ignoreReason === "NotTuition" && <Button size="sm" variant="ghost" icon={<RotateCcw aria-hidden="true" />} onClick={() => setReopening(item)}>Mở lại</Button>}
                       {isOwner && item.status === "Held" && <>
                         <Button size="sm" onClick={() => setHolding({ transfer: item, duplicate: true })}>Là bản trùng</Button>
                         <Button size="sm" variant="ghost" onClick={() => setHolding({ transfer: item, duplicate: false })}>Là giao dịch riêng</Button>
@@ -308,6 +310,21 @@ export function TransfersTab({ onChanged }: { onChanged: () => void }) {
         onConfirm={async (reason) => {
           if (!ignoring) return;
           await financeApi.ignoreTransfer(centerId, ignoring.id, { reason, expectedVersion: ignoring.version });
+          done();
+        }}
+      />
+      <ReasonDialog
+        open={Boolean(reopening)}
+        title="Đưa lại vào hàng chờ?"
+        description={reopening ? `${formatMoney(reopening.amount)} — “${reopening.content}”. Khoản này trở về mục Cần xử lý để gán cho học sinh; chưa có biên lai nào được tạo.` : undefined}
+        confirmLabel="Mở lại"
+        minLength={3}
+        maxLength={300}
+        placeholder="Ví dụ: Bấm nhầm Bỏ qua"
+        onClose={() => setReopening(null)}
+        onConfirm={async (reason) => {
+          if (!reopening) return;
+          await financeApi.reopenTransfer(centerId, reopening.id, { reason, expectedVersion: reopening.version });
           done();
         }}
       />

@@ -104,8 +104,8 @@ export const financeApi = {
   receipt(centerId: Guid, receiptId: Guid) {
     return apiRequest<Receipt>(`/centers/${centerId}/receipts/${receiptId}`);
   },
-  voidReceipt(centerId: Guid, receiptId: Guid, reason: string) {
-    return apiRequest<Receipt>(`/centers/${centerId}/receipts/${receiptId}/void`, { method: "POST", body: { reason } });
+  voidReceipt(centerId: Guid, receiptId: Guid, input: { reason: string; currentPassword: string }) {
+    return apiRequest<Receipt>(`/centers/${centerId}/receipts/${receiptId}/void`, { method: "POST", body: input });
   },
   addDiscount(centerId: Guid, studentId: Guid, input: AddDiscountInput) {
     return apiRequest<StudentTuition>(`/centers/${centerId}/students/${studentId}/discounts`, { method: "POST", body: input });
@@ -143,6 +143,10 @@ export const financeApi = {
   ignoreTransfer(centerId: Guid, transferId: Guid, input: { reason: string; expectedVersion: number }) {
     return apiRequest<BankTransfer>(`/centers/${centerId}/bank-transactions/${transferId}/ignore`, { method: "POST", body: input });
   },
+  /** Takes back "not tuition". */
+  reopenTransfer(centerId: Guid, transferId: Guid, input: { reason: string; expectedVersion: number }) {
+    return apiRequest<BankTransfer>(`/centers/${centerId}/bank-transactions/${transferId}/reopen`, { method: "POST", body: input });
+  },
   resolveHeldTransfer(centerId: Guid, transferId: Guid, input: { isDuplicate: boolean; reason: string; expectedVersion: number }) {
     return apiRequest<BankTransfer>(`/centers/${centerId}/bank-transactions/${transferId}/resolve-held`, { method: "POST", body: input });
   },
@@ -162,8 +166,8 @@ export const financeApi = {
   refunds(centerId: Guid, query: { status?: RefundFilter; studentId?: Guid; page?: number; pageSize?: number } = {}) {
     return apiRequest<TuitionPage<Refund>>(`/centers/${centerId}/refunds`, { query });
   },
-  approveRefund(centerId: Guid, refundId: Guid) {
-    return apiRequest<Refund>(`/centers/${centerId}/refunds/${refundId}/approve`, { method: "POST" });
+  approveRefund(centerId: Guid, refundId: Guid, currentPassword: string) {
+    return apiRequest<Refund>(`/centers/${centerId}/refunds/${refundId}/approve`, { method: "POST", body: { currentPassword } });
   },
   rejectRefund(centerId: Guid, refundId: Guid, reason: string) {
     return apiRequest<Refund>(`/centers/${centerId}/refunds/${refundId}/reject`, { method: "POST", body: { reason } });
