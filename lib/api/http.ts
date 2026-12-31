@@ -153,27 +153,76 @@ function errorFrom(response: Response, envelope: ApiEnvelope<unknown> | null) {
   });
 }
 
+/**
+ * The first call after the computer slept often fails or crawls once. The server lets a just-rotated cookie come back
+ * for 30 seconds (its answer may have been lost); after that the same cookie looks stolen and the whole session is
+ * revoked. So one attempt lasts at most 15 seconds and no attempt starts later than 20 seconds after the first.
+ */
+const REFRESH_ATTEMPT_TIMEOUT_MS = 15_000;
+const REFRESH_RETRY_DELAYS_MS = [800, 2_500];
+const REFRESH_LAST_START_MS = 20_000;
+
+/** No answer, or a server failure: trying again may work. A 4xx is the server's decision and stands. */
+export function isTransientError(error: unknown) {
+  return error instanceof ApiError ? error.status >= 500 : error instanceof TypeError || error instanceof DOMException;
+}
+
+async function requestRefresh(): Promise<TokenResponse> {
+  const response = await fetch(makeUrl("/auth/refresh-token"), {
+    method: "POST",
+    credentials: "include",
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(REFRESH_ATTEMPT_TIMEOUT_MS),
+  });
+  const envelope = await readEnvelope<TokenResponse>(response);
+  if (!response.ok || !envelope?.success || !envelope.data) {
+    // Only a refusal ends the session; a server hiccup or a rate limit says nothing about it.
+    if (response.status === 401) clearAccessToken();
+    throw errorFrom(response, envelope);
+  }
+  return envelope.data;
+}
+
 export async function refreshAccessToken(): Promise<TokenResponse> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
-    const response = await fetch(makeUrl("/auth/refresh-token"), {
-      method: "POST",
-      credentials: "include",
-      cache: "no-store",
-      headers: { Accept: "application/json" },
-      signal: withTimeout(),
-    });
-    const envelope = await readEnvelope<TokenResponse>(response);
-    if (!response.ok || !envelope?.success || !envelope.data) {
-      clearAccessToken();
-      throw errorFrom(response, envelope);
+    const startedAt = Date.now();
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const tokens = await requestRefresh();
+        setAccessToken(tokens);
+        return tokens;
+      } catch (error) {
+        const delay = REFRESH_RETRY_DELAYS_MS[attempt];
+        if (delay === undefined || !isTransientError(error) || Date.now() + delay - startedAt > REFRESH_LAST_START_MS) throw error;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
     }
-    setAccessToken(envelope.data);
-    return envelope.data;
   })().finally(() => {
     refreshInFlight = null;
   });
   return refreshInFlight;
+}
+
+/**
+ * Coming back to the tab after a while: renew an expired token right away, so the first click does not wait for it,
+ * then let screens that were left on a connection error load again (useResource listens to tm:resumed).
+ */
+async function resumeSession() {
+  if (document.visibilityState !== "visible" || !session) return;
+  try {
+    if (!hasLiveAccessToken()) await refreshAccessToken();
+    window.dispatchEvent(new CustomEvent("tm:resumed"));
+  } catch {
+    // The next request tries again and explains the problem on its own screen.
+  }
+}
+
+if (typeof window !== "undefined") {
+  document.addEventListener("visibilitychange", () => void resumeSession());
+  window.addEventListener("focus", () => void resumeSession());
+  window.addEventListener("online", () => void resumeSession());
 }
 
 export async function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
