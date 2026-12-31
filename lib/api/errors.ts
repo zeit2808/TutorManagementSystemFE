@@ -10,6 +10,7 @@ export const errorMessages: Record<string, string> = {
   invalid_identity: "Không xác định được tài khoản. Vui lòng đăng nhập lại.",
   invalid_refresh_token: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
   rate_limit_exceeded: "Bạn thao tác quá nhanh. Vui lòng chờ một chút rồi thử lại.",
+  database_busy: "Hệ thống đang bận nên thao tác chưa hoàn tất. Chờ vài giây rồi thử lại.",
   email_not_verified: "Email của tài khoản chưa được xác minh.",
   invalid_google_token: "Phiên Google không hợp lệ hoặc đã hết hạn. Hãy thử lại.",
   google_account_link_required:
