@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ApiError } from "@/lib/api";
+import { ApiError, isTransientError } from "@/lib/api";
 
 export interface Resource<T> {
   data: T | undefined;
@@ -118,6 +118,16 @@ export function useResource<T>(loader: () => Promise<T>, deps: unknown[], option
     const timer = window.setTimeout(() => void run(), 0);
     return () => window.clearTimeout(timer);
   }, [run]);
+
+  // Back on the tab (tm:resumed): a screen left on a connection error loads by itself. Others keep what they show,
+  // so a form being filled in is never reset.
+  const failed = isTransientError(error);
+  useEffect(() => {
+    if (!failed) return;
+    const onResumed = () => void run();
+    window.addEventListener("tm:resumed", onResumed);
+    return () => window.removeEventListener("tm:resumed", onResumed);
+  }, [failed, run]);
 
   const setData = useCallback((updater: T | ((current: T | undefined) => T)) => {
     setDataState((current) =>
